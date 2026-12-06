@@ -38,7 +38,7 @@ const miniGames = {
   },
   catch: {
     title: "Star Catch",
-    instructions: "Catch stars to build a combo, grab gold stars for big points, and dodge meteors. Use arrows or drag.",
+    instructions: "Catch stars to build a combo, grab gold stars for big points, and dodge meteors. Each missed star costs a life. Use arrows or drag.",
   },
   bubble: {
     title: "Bubble Pop",
@@ -471,6 +471,11 @@ function updateMiniGame(delta) {
       } else if (object.y - object.radius >= miniGameCanvas.height && object.kind !== "meteor") {
         game.combo = 0;
         game.comboTimer = 0;
+        if (game.lives > 0) {
+          game.lives -= 1;
+          document.querySelector("#mini-game-status").textContent = `Missed a star! ${game.lives} ${game.lives === 1 ? "life" : "lives"} left.`;
+          if (game.lives === 0) finishMiniGame("Too many missed stars or meteor hits! Restart and try catching more stars.");
+        }
       }
     });
     game.objects = game.objects.filter((object) => !object.caught && object.y - object.radius < miniGameCanvas.height);
