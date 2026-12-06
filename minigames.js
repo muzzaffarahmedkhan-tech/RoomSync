@@ -19,6 +19,10 @@ const directions = {
   down: [0, 1],
   left: [-1, 0],
 };
+const mazeKeyDirections = {
+  ArrowUp: "up", w: "up", ArrowRight: "right", d: "right",
+  ArrowDown: "down", s: "down", ArrowLeft: "left", a: "left",
+};
 const miniGames = {
   maze: {
     title: "Maze Chase",
@@ -78,7 +82,7 @@ function createDinoGame() {
     elapsed: 0,
     over: false,
     distance: 0,
-    speed: 245,
+    speed: 185,
     player: { x: 86, y: 262, width: 42, height: 38, velocity: 0, grounded: true },
     cacti: [],
     spawnElapsed: 0.55,
@@ -215,7 +219,7 @@ function updateMiniGame(delta) {
   game.elapsed += delta;
   if (game.type === "maze") {
     game.player.moveElapsed += delta;
-    if (game.player.direction && game.player.moveElapsed >= 0.14) {
+    if (game.player.direction && game.player.moveElapsed >= 0.22) {
       game.player.moveElapsed = 0;
       stepMaze(game.player.direction);
     }
@@ -264,7 +268,7 @@ function updateMiniGame(delta) {
   }
   game.distance += game.speed * delta;
   game.score = Math.floor(game.distance / 20);
-  game.speed = Math.min(365, 245 + game.score * 1.4);
+  game.speed = Math.min(280, 185 + game.score * 0.9);
   game.spawnElapsed += delta;
   if (game.spawnElapsed >= 1.25 + Math.random() * 0.45) {
     game.spawnElapsed = 0;
@@ -545,14 +549,14 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (!activeMiniGame || event.target.closest("button, input, select, textarea")) return;
   if (activeMiniGame.type === "maze") {
-    const keyDirections = {
-      ArrowUp: "up", w: "up", ArrowRight: "right", d: "right",
-      ArrowDown: "down", s: "down", ArrowLeft: "left", a: "left",
-    };
-    const direction = keyDirections[event.key];
+    const direction = mazeKeyDirections[event.key] || mazeKeyDirections[event.key.toLowerCase()];
     if (direction) {
       event.preventDefault();
       activeMiniGame.player.direction = direction;
+      if (!event.repeat) {
+        activeMiniGame.player.moveElapsed = 0;
+        stepMaze(direction);
+      }
     }
     return;
   }
@@ -565,7 +569,8 @@ document.addEventListener("keydown", (event) => {
 
 document.addEventListener("keyup", (event) => {
   if (activeMiniGame?.type !== "maze") return;
-  if (["ArrowUp", "w", "ArrowRight", "d", "ArrowDown", "s", "ArrowLeft", "a"].includes(event.key)) {
+  const direction = mazeKeyDirections[event.key] || mazeKeyDirections[event.key.toLowerCase()];
+  if (direction && activeMiniGame.player.direction === direction) {
     activeMiniGame.player.direction = null;
   }
 });
