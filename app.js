@@ -1,18 +1,18 @@
 const STORAGE_KEY = "roomsync-demo-v1";
 
 const holidayThemes = {
-  christmas: { label: "Christmas", background: "#27964f", accent: "#e45a65" },
-  halloween: { label: "Halloween", background: "#754197", accent: "#ff9433" },
-  stpatricks: { label: "St. Patrick's Day", background: "#f1f8ef", accent: "#2f8d54" },
-  easter: { label: "Easter", background: "#9870b1", accent: "#f5dc57" },
+  christmas: { label: "Christmas", background: "#35a45b", accent: "#e96972" },
+  halloween: { label: "Halloween", background: "#81509e", accent: "#ffa04a" },
+  stpatricks: { label: "St. Patrick's Day", background: "#f4faf2", accent: "#3b995c" },
+  easter: { label: "Easter", background: "#a07bb8", accent: "#f6e16e" },
   eid: { label: "Eid", background: "#d3d3d3", accent: "#d4b35a" },
 };
 
 const communityHolidayColors = {
-  christmas: { label: "Christmas", primary: "#27964f", secondary: "#e45a65" },
-  halloween: { label: "Halloween", primary: "#754197", secondary: "#ff9433" },
-  stpatricks: { label: "St. Patrick's Day", primary: "#e5f5e3", secondary: "#287744" },
-  easter: { label: "Easter", primary: "#9870b1", secondary: "#f5dc57" },
+  christmas: { label: "Christmas", primary: "#35a45b", secondary: "#e96972" },
+  halloween: { label: "Halloween", primary: "#81509e", secondary: "#ffa04a" },
+  stpatricks: { label: "St. Patrick's Day", primary: "#eaf8e8", secondary: "#3a8556" },
+  easter: { label: "Easter", primary: "#a07bb8", secondary: "#f6e16e" },
   eid: { label: "Eid", primary: "#d4b35a", secondary: "#d3d3d3" },
 };
 

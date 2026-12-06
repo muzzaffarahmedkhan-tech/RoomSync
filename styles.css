@@ -706,10 +706,10 @@ body.eid-theme-active.custom-background-active .main-content {
   isolation: isolate;
   overflow: hidden;
 }
-body.halloween-theme-active.custom-background-active .main-content { background: #754197; }
-body.christmas-theme-active.custom-background-active .main-content { background: #27964f; }
-body.stpatricks-theme-active.custom-background-active .main-content { background: #287744; }
-body.easter-theme-active.custom-background-active .main-content { background: #9870b1; }
+body.halloween-theme-active.custom-background-active .main-content { background: #81509e; }
+body.christmas-theme-active.custom-background-active .main-content { background: #35a45b; }
+body.stpatricks-theme-active.custom-background-active .main-content { background: #3a8556; }
+body.easter-theme-active.custom-background-active .main-content { background: #a07bb8; }
 body.eid-theme-active.custom-background-active .main-content { background: #d3d3d3; }
 body.halloween-theme-active.custom-background-active .main-content::before,
 body.halloween-theme-active.custom-background-active .main-content::after,
@@ -728,27 +728,27 @@ body.eid-theme-active.custom-background-active .main-content::after {
   pointer-events: none;
 }
 body.halloween-theme-active.custom-background-active .main-content::before {
-  background: #754197;
+  background: #81509e;
   animation: halloween-purple-fade 8s ease-in-out infinite alternate;
 }
 body.halloween-theme-active.custom-background-active .main-content::after {
-  background: #ff9433;
+  background: #ffa04a;
   animation: halloween-orange-fade 8s ease-in-out infinite alternate;
 }
 body.christmas-theme-active.custom-background-active .main-content::before {
-  background: #27964f;
+  background: #35a45b;
   animation: christmas-green-fade 8s ease-in-out infinite alternate;
 }
 body.christmas-theme-active.custom-background-active .main-content::after {
-  background: #e45a65;
+  background: #e96972;
   animation: christmas-red-fade 8s ease-in-out infinite alternate;
 }
 body.stpatricks-theme-active.custom-background-active .main-content::before {
-  background: #e5f5e3;
+  background: #eaf8e8;
   animation: stpatricks-light-green-fade 8s ease-in-out infinite alternate;
 }
 body.stpatricks-theme-active.custom-background-active .main-content::after {
-  background: #287744;
+  background: #3a8556;
   animation: stpatricks-dark-green-fade 8s ease-in-out infinite alternate;
 }
 .christmas-snow-layer {
@@ -842,11 +842,11 @@ body.stpatricks-theme-active.custom-background-active .main-content::after {
   100% { transform: translate3d(-8px, 105vh, 0) rotate(348deg); }
 }
 body.easter-theme-active.custom-background-active .main-content::before {
-  background: #9870b1;
+  background: #a07bb8;
   animation: easter-purple-fade 8s ease-in-out infinite alternate;
 }
 body.easter-theme-active.custom-background-active .main-content::after {
-  background: #f5dc57;
+  background: #f6e16e;
   animation: easter-yellow-fade 8s ease-in-out infinite alternate;
 }
 body.eid-theme-active.custom-background-active .main-content::before {
@@ -1125,10 +1125,10 @@ body.home-view-active #view-home .household-icon {
   flex: 0 0 auto;
   border-radius: 7px;
 }
-.christmas-swatch { background: linear-gradient(135deg, #27964f 50%, #e45a65 50%); }
-.halloween-swatch { background: linear-gradient(135deg, #754197 50%, #ff9433 50%); }
-.stpatricks-swatch { background: linear-gradient(135deg, #f1f8ef 50%, #2f8d54 50%); }
-.easter-swatch { background: linear-gradient(135deg, #9870b1 50%, #f5dc57 50%); }
+.christmas-swatch { background: linear-gradient(135deg, #35a45b 50%, #e96972 50%); }
+.halloween-swatch { background: linear-gradient(135deg, #81509e 50%, #ffa04a 50%); }
+.stpatricks-swatch { background: linear-gradient(135deg, #f4faf2 50%, #3b995c 50%); }
+.easter-swatch { background: linear-gradient(135deg, #a07bb8 50%, #f6e16e 50%); }
 .eid-swatch { background: linear-gradient(135deg, #d4b35a 50%, #d3d3d3 50%); }
 @media (max-width: 520px) {
   .household-header {
