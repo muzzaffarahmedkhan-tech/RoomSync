@@ -528,7 +528,7 @@ function updateMiniGame(delta) {
     game.objects.forEach((object) => {
       object.x += object.vx * delta;
       object.y += object.vy * delta;
-      object.vy += 650 * delta;
+      object.vy += 420 * delta;
       if (object.y - object.radius > miniGameCanvas.height && object.kind === "fruit" && !object.sliced) {
         object.sliced = true;
         if (game.lives === 0) return;
