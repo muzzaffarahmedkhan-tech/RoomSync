@@ -44,6 +44,10 @@ const miniGames = {
     title: "Bubble Pop",
     instructions: "Pop bubbles quickly to build a combo. Gold bubbles boost your score; avoid bombs. You have 30 seconds.",
   },
+  fruit: {
+    title: "Fruit Slice",
+    instructions: "Swipe through fruit to score and build combos. Avoid bombs and don't let three fruits fall.",
+  },
 };
 
 let activeMiniGame = null;
@@ -135,6 +139,24 @@ function createBubbleGame() {
   };
 }
 
+function createFruitGame() {
+  return {
+    type: "fruit",
+    score: 0,
+    elapsed: 0,
+    over: false,
+    particles: [],
+    lives: 3,
+    combo: 0,
+    comboTimer: 0,
+    spawnElapsed: 0,
+    objects: [],
+    trail: [],
+    pointerDown: false,
+    lastPoint: null,
+  };
+}
+
 function startMiniGame(type) {
   const definition = miniGames[type];
   if (!definition || !miniGameCanvas || !miniGameContext) return;
@@ -145,8 +167,10 @@ function startMiniGame(type) {
     dino: createDinoGame,
     catch: createCatchGame,
     bubble: createBubbleGame,
+    fruit: createFruitGame,
   };
   activeMiniGame = gameCreators[type]();
+  miniGameCanvas.classList.toggle("fruit-slicing", type === "fruit");
   miniGameMenu.hidden = true;
   miniGameStage.hidden = false;
   document.querySelector("#maze-controls").hidden = type !== "maze";
@@ -192,7 +216,9 @@ function setMiniGameScore() {
         ? `Speed: ${Math.round(activeMiniGame.speed)} px/s · Jumps: ${activeMiniGame.player.jumpsLeft}`
         : activeMiniGame.type === "catch"
           ? `Combo x${activeMiniGame.combo} · Lives: ${activeMiniGame.lives}`
-          : `Time: ${Math.max(0, 30 - Math.floor(activeMiniGame.elapsed))}s · Combo x${activeMiniGame.combo}`;
+          : activeMiniGame.type === "fruit"
+            ? `Time: ${Math.max(0, 45 - Math.floor(activeMiniGame.elapsed))}s · Lives: ${activeMiniGame.lives} · Combo x${activeMiniGame.combo}`
+            : `Time: ${Math.max(0, 30 - Math.floor(activeMiniGame.elapsed))}s · Combo x${activeMiniGame.combo}`;
   document.querySelector("#mini-game-detail").textContent = detail;
 }
 
@@ -475,6 +501,52 @@ function updateMiniGame(delta) {
     if (game.elapsed >= 30) finishMiniGame("Time's up! Restart to pop more bubbles.");
     return;
   }
+  if (game.type === "fruit") {
+    game.comboTimer = Math.max(0, game.comboTimer - delta);
+    if (game.comboTimer === 0) game.combo = 0;
+    game.spawnElapsed += delta;
+    if (game.elapsed < 45 && game.spawnElapsed >= 0.72) {
+      game.spawnElapsed = 0;
+      const count = 1 + Math.floor(Math.random() * 3);
+      const centerX = 85 + Math.random() * (miniGameCanvas.width - 170);
+      for (let index = 0; index < count; index += 1) {
+        const radius = 19 + Math.random() * 8;
+        const kind = Math.random() > 0.88 ? "bomb" : "fruit";
+        const fruits = ["apple", "orange", "lime", "plum"];
+        game.objects.push({
+          x: Math.max(radius, Math.min(miniGameCanvas.width - radius, centerX + (index - (count - 1) / 2) * 55)),
+          y: miniGameCanvas.height + radius,
+          radius,
+          vx: (index - (count - 1) / 2) * 46 + (Math.random() - 0.5) * 72,
+          vy: -390 - Math.random() * 105,
+          kind,
+          fruit: fruits[Math.floor(Math.random() * fruits.length)],
+          sliced: false,
+        });
+      }
+    }
+    game.objects.forEach((object) => {
+      object.x += object.vx * delta;
+      object.y += object.vy * delta;
+      object.vy += 650 * delta;
+      if (object.y - object.radius > miniGameCanvas.height && object.kind === "fruit" && !object.sliced) {
+        object.sliced = true;
+        if (game.lives === 0) return;
+        game.lives -= 1;
+        game.combo = 0;
+        game.comboTimer = 0;
+        document.querySelector("#mini-game-status").textContent = `Missed fruit! ${game.lives} ${game.lives === 1 ? "life" : "lives"} left.`;
+      }
+    });
+    game.objects = game.objects.filter((object) => !object.sliced && object.y - object.radius <= miniGameCanvas.height);
+    game.trail = game.trail.filter((segment) => {
+      segment.life -= delta;
+      return segment.life > 0;
+    });
+    if (game.lives === 0) finishMiniGame("Too many missed fruits or bomb hits! Restart to slice again.");
+    else if (game.elapsed >= 45) finishMiniGame("Time's up! Restart for another fruit-slicing round.");
+    return;
+  }
   if (game.type === "dino") {
     const player = game.player;
     const groundY = player.crouched ? 278 : 262;
@@ -540,6 +612,7 @@ function drawMiniGame() {
   else if (activeMiniGame.type === "dino") drawDino();
   else if (activeMiniGame.type === "catch") drawCatchGame();
   else if (activeMiniGame.type === "bubble") drawBubbleGame();
+  else if (activeMiniGame.type === "fruit") drawFruitGame();
   drawParticles(miniGameContext, activeMiniGame.particles);
   if (activeMiniGame.over) drawGameOver();
 }
@@ -1012,6 +1085,177 @@ function drawBubbleGame() {
   });
 }
 
+function drawFruitGame() {
+  const ctx = miniGameContext;
+  const game = activeMiniGame;
+  ctx.fillStyle = makeGradient(ctx, 0, 0, 0, miniGameCanvas.height, [[0, "#26384d"], [0.7, "#55706e"], [1, "#e29c68"]]);
+  ctx.fillRect(0, 0, miniGameCanvas.width, miniGameCanvas.height);
+  for (let ray = 0; ray < 6; ray += 1) {
+    const x = (ray * 132 + game.elapsed * 16) % 760 - 80;
+    ctx.fillStyle = "rgba(255, 227, 178, 0.06)";
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 38, 0);
+    ctx.lineTo(x + 190, 300);
+    ctx.lineTo(x + 118, 300);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = makeGradient(ctx, 0, 312, 0, 360, [[0, "#53684e"], [1, "#263d3c"]]);
+  ctx.fillRect(0, 312, miniGameCanvas.width, 48);
+  game.objects.forEach((object) => drawFruitObject(ctx, object));
+  game.trail.forEach((segment) => {
+    ctx.save();
+    ctx.globalAlpha = segment.life / segment.maxLife;
+    ctx.strokeStyle = "#e7ffff";
+    ctx.shadowColor = "#8df5ff";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(segment.x1, segment.y1);
+    ctx.lineTo(segment.x2, segment.y2);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawFruitObject(ctx, object) {
+  if (object.kind === "bomb") {
+    ctx.save();
+    ctx.shadowColor = "rgba(250, 83, 74, 0.75)";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = makeGradient(ctx, object.x - object.radius, object.y - object.radius, object.x + object.radius, object.y + object.radius, [[0, "#556273"], [1, "#151d29"]]);
+    ctx.beginPath();
+    ctx.arc(object.x, object.y, object.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = "#f4c27b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(object.x + 3, object.y - object.radius + 3);
+    ctx.quadraticCurveTo(object.x + object.radius * 0.55, object.y - object.radius - 11, object.x + object.radius * 0.85, object.y - object.radius - 5);
+    ctx.stroke();
+    ctx.fillStyle = "#fff09a";
+    ctx.beginPath();
+    ctx.arc(object.x + object.radius * 0.85, object.y - object.radius - 5, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.font = "700 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("!", object.x, object.y + 5);
+    return;
+  }
+
+  const colors = {
+    apple: ["#ffb0a1", "#e84747"],
+    orange: ["#ffe29a", "#ed8d2f"],
+    lime: ["#d9f59b", "#6cae53"],
+    plum: ["#e0b5ff", "#8858be"],
+  }[object.fruit];
+  ctx.save();
+  ctx.shadowColor = colors[1];
+  ctx.shadowBlur = 15;
+  ctx.fillStyle = makeGradient(ctx, object.x - object.radius, object.y - object.radius, object.x + object.radius, object.y + object.radius, [[0, colors[0]], [1, colors[1]]]);
+  ctx.beginPath();
+  ctx.arc(object.x, object.y, object.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = "rgba(255,255,255,0.72)";
+  ctx.beginPath();
+  ctx.ellipse(object.x - object.radius * 0.3, object.y - object.radius * 0.35, object.radius * 0.2, object.radius * 0.32, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#5b4534";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(object.x, object.y - object.radius + 4);
+  ctx.lineTo(object.x + 2, object.y - object.radius - 5);
+  ctx.stroke();
+  ctx.fillStyle = object.fruit === "plum" ? "#b9e28b" : "#7bc979";
+  ctx.beginPath();
+  ctx.ellipse(object.x + 7, object.y - object.radius - 3, 7, 3, -0.45, 0, Math.PI * 2);
+  ctx.fill();
+  if (object.fruit === "orange") {
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    for (let dot = 0; dot < 5; dot += 1) {
+      ctx.beginPath();
+      ctx.arc(object.x + Math.cos(dot * 1.25) * object.radius * 0.5, object.y + Math.sin(dot * 1.25) * object.radius * 0.5, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function fruitPointFromEvent(event) {
+  const bounds = miniGameCanvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - bounds.left) * miniGameCanvas.width / bounds.width,
+    y: (event.clientY - bounds.top) * miniGameCanvas.height / bounds.height,
+  };
+}
+
+function distanceToSegmentSquared(point, start, end) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const projection = lengthSquared === 0
+    ? 0
+    : Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
+  const nearestX = start.x + projection * dx;
+  const nearestY = start.y + projection * dy;
+  return (point.x - nearestX) ** 2 + (point.y - nearestY) ** 2;
+}
+
+function sliceFruitBetween(game, start, end) {
+  if (Math.hypot(end.x - start.x, end.y - start.y) < 4) return;
+  game.trail.push({ x1: start.x, y1: start.y, x2: end.x, y2: end.y, life: 0.2, maxLife: 0.2 });
+  if (game.trail.length > 20) game.trail.shift();
+  for (let index = game.objects.length - 1; index >= 0; index -= 1) {
+    if (game.over) break;
+    const object = game.objects[index];
+    if (distanceToSegmentSquared(object, start, end) > (object.radius + 8) ** 2) continue;
+    game.objects.splice(index, 1);
+    if (object.kind === "bomb") {
+      game.lives -= 1;
+      game.combo = 0;
+      game.comboTimer = 0;
+      spawnParticles(game, object.x, object.y, "#ff6d61", 18);
+      document.querySelector("#mini-game-status").textContent = `Bomb sliced! ${game.lives} ${game.lives === 1 ? "life" : "lives"} left.`;
+      if (game.lives === 0) finishMiniGame("Too many missed fruits or bomb hits! Restart to slice again.");
+    } else {
+      game.combo = game.comboTimer > 0 ? Math.min(6, game.combo + 1) : 1;
+      game.comboTimer = 1.1;
+      const points = 10 * game.combo;
+      game.score += points;
+      spawnParticles(game, object.x, object.y, object.fruit === "orange" ? "#ffd16b" : "#bdf39a", 14);
+      document.querySelector("#mini-game-status").textContent = `Combo x${game.combo}! +${points} points.`;
+    }
+  }
+  setMiniGameScore();
+  drawMiniGame();
+}
+
+function startFruitSlice(event) {
+  if (activeMiniGame?.type !== "fruit" || activeMiniGame.over) return;
+  event.preventDefault();
+  miniGameCanvas.setPointerCapture?.(event.pointerId);
+  activeMiniGame.pointerDown = true;
+  activeMiniGame.lastPoint = fruitPointFromEvent(event);
+}
+
+function continueFruitSlice(event) {
+  const game = activeMiniGame;
+  if (game?.type !== "fruit" || game.over || !game.pointerDown) return;
+  const point = fruitPointFromEvent(event);
+  sliceFruitBetween(game, game.lastPoint, point);
+  game.lastPoint = point;
+}
+
+function stopFruitSlice() {
+  if (activeMiniGame?.type !== "fruit") return;
+  activeMiniGame.pointerDown = false;
+  activeMiniGame.lastPoint = null;
+}
+
 function moveCatchBasket(event) {
   if (activeMiniGame?.type !== "catch") return;
   const bounds = miniGameCanvas.getBoundingClientRect();
@@ -1159,10 +1403,15 @@ miniGameCanvas?.addEventListener("pointerdown", () => {
 miniGameCanvas?.addEventListener("pointerdown", (event) => {
   moveCatchBasket(event);
   popBubble(event);
+  startFruitSlice(event);
 });
 miniGameCanvas?.addEventListener("pointermove", (event) => {
   if (event.buttons || event.pointerType === "touch") moveCatchBasket(event);
+  continueFruitSlice(event);
 });
+miniGameCanvas?.addEventListener("pointerup", stopFruitSlice);
+miniGameCanvas?.addEventListener("pointercancel", stopFruitSlice);
+miniGameCanvas?.addEventListener("lostpointercapture", stopFruitSlice);
 
 window.addEventListener("roomsync:viewchange", (event) => {
   if (event.detail !== "minigames") stopMiniGame(true);

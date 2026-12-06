@@ -161,6 +161,7 @@ h1, h2, h3 { font-family: "Manrope", sans-serif; }
 .dino-game-icon { background: #e8f1e7; color: #4b754f; }
 .catch-game-icon { background: #fff3d8; color: #bd8a2c; }
 .bubble-game-icon { background: #e7edff; color: #657fc4; }
+.fruit-game-icon { background: #fff0e2; color: #d97742; }
 .mini-game-card h2 { margin: 0; font: 700 14px "Manrope", sans-serif; }
 .mini-game-card p { flex: 1; margin: 9px 0 17px; color: #7d887f; font-size: 10px; line-height: 1.6; }
 .mini-game-start, .mini-game-secondary { padding: 8px 11px; border: 1px solid #111; border-radius: 7px; background: #edf2eb; color: #4b6952; font-size: 9px; font-weight: 700; cursor: pointer; }
@@ -176,6 +177,7 @@ h1, h2, h3 { font-family: "Manrope", sans-serif; }
 .mini-game-detail { color: #748077; font-size: 9px; white-space: nowrap; }
 .mini-game-secondary { background: #fff; color: #56665a; }
 #mini-game-canvas { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; border: 1px solid #dfe5df; border-radius: 8px; background: #f6f7f2; touch-action: manipulation; }
+#mini-game-canvas.fruit-slicing { touch-action: none; }
 #mini-game-canvas:focus-visible { outline: 3px solid #a7cbb2; outline-offset: 3px; }
 .maze-controls { display: grid; grid-template: 40px 40px / repeat(3, 44px); justify-content: center; gap: 5px; }
 .maze-controls button { border: 1px solid #111; border-radius: 7px; background: #f0f3ee; color: #526a57; font-size: 16px; cursor: pointer; touch-action: manipulation; }

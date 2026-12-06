@@ -16,8 +16,8 @@ JavaScript and does not require a build step or external services.
   notices when chores are added or the checklist is completed.
 - Browse community conversations by region and post a message.
 - Track personal household tasks.
-- Play five original arcade-style mini games with power-ups, bonus collectibles,
-  combo scoring, and new movement abilities.
+- Play six original arcade-style mini games with power-ups, bonus collectibles,
+  combo scoring, new movement abilities, and fruit slicing.
 - Keep demo connections, messages, and tasks in the browser using local storage.
 
 This is a front-end demo: matches and conversations use sample data. It does not
