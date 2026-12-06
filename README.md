@@ -16,7 +16,7 @@ JavaScript and does not require a build step or external services.
   conversation.
 - Browse community conversations by region and post a message.
 - Track personal household tasks.
-- Play three original arcade-style mini games.
+- Play five original arcade-style mini games, including Star Catch and Bubble Pop.
 - Keep demo connections, messages, and tasks in the browser using local storage.
 
 This is a front-end demo: matches and conversations use sample data. It does not

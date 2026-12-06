@@ -159,6 +159,8 @@ h1, h2, h3 { font-family: "Manrope", sans-serif; }
 .maze-game-icon { background: #e8f0fb; color: #315d91; }
 .sky-game-icon { background: #e3f5fc; color: #3881a2; }
 .dino-game-icon { background: #e8f1e7; color: #4b754f; }
+.catch-game-icon { background: #fff3d8; color: #bd8a2c; }
+.bubble-game-icon { background: #e7edff; color: #657fc4; }
 .mini-game-card h2 { margin: 0; font: 700 14px "Manrope", sans-serif; }
 .mini-game-card p { flex: 1; margin: 9px 0 17px; color: #7d887f; font-size: 10px; line-height: 1.6; }
 .mini-game-start, .mini-game-secondary { padding: 8px 11px; border: 1px solid #111; border-radius: 7px; background: #edf2eb; color: #4b6952; font-size: 9px; font-weight: 700; cursor: pointer; }
