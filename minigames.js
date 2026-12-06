@@ -4,11 +4,11 @@ const miniGameMenu = document.querySelector("#mini-game-menu");
 const miniGameStage = document.querySelector("#mini-game-stage");
 const mazeRows = [
   "###############",
-  "#....#........#",
+  "#..o.#........#",
   "#.#..#..##....#",
   "#.#.....#.....#",
   "#.###.#...##..#",
-  "#.....#.......#",
+  "#.....#...o...#",
   "#..##...#.##..#",
   "#.............#",
   "###############",
@@ -26,23 +26,23 @@ const mazeKeyDirections = {
 const miniGames = {
   maze: {
     title: "Maze Chase",
-    instructions: "Use arrow keys, WASD, or the on-screen arrows. Collect every spark and avoid the rover.",
+    instructions: "Collect every spark. Power orbs stun the rover. Use arrows, WASD, or the on-screen controls.",
   },
   sky: {
     title: "Sky Hopper",
-    instructions: "Tap, click, or press Space to flap through the gates.",
+    instructions: "Tap, click, or press Space to flap through shrinking gates. Collect the glowing rings for bonus points.",
   },
   dino: {
     title: "Dino Dash",
-    instructions: "Tap, click, or press Space to jump over cacti.",
+    instructions: "Tap or press Space to double-jump. Hold Down, S, or the duck button to avoid flying birds.",
   },
   catch: {
     title: "Star Catch",
-    instructions: "Use left/right arrows or A/D to move the basket. Catch stars and dodge meteors. Tap or drag to move.",
+    instructions: "Catch stars to build a combo, grab gold stars for big points, and dodge meteors. Use arrows or drag.",
   },
   bubble: {
     title: "Bubble Pop",
-    instructions: "Tap or click the bubbles to pop them before the 30-second timer runs out.",
+    instructions: "Pop bubbles quickly to build a combo. Gold bubbles boost your score; avoid bombs. You have 30 seconds.",
   },
 };
 
@@ -53,9 +53,11 @@ let displayedScore = -1;
 
 function createMazeGame() {
   const dots = new Set();
+  const powerups = new Set();
   mazeRows.forEach((row, y) => {
     [...row].forEach((tile, x) => {
       if (tile === ".") dots.add(`${x},${y}`);
+      if (tile === "o") powerups.add(`${x},${y}`);
     });
   });
   return {
@@ -64,10 +66,12 @@ function createMazeGame() {
     lives: 3,
     elapsed: 0,
     over: false,
+    particles: [],
     rows: mazeRows,
     dots,
+    powerups,
     player: { x: 1, y: 1, direction: null, moveElapsed: 0 },
-    rover: { x: 13, y: 7, moveElapsed: 0 },
+    rover: { x: 13, y: 7, moveElapsed: 0, stunTime: 0 },
   };
 }
 
@@ -77,9 +81,12 @@ function createSkyGame() {
     score: 0,
     elapsed: 0,
     over: false,
+    particles: [],
     bird: { x: 130, y: 180, velocity: 0, radius: 14 },
-    gates: [{ x: 520, gapY: 165, passed: false }],
+    gates: [{ x: 520, gapY: 165, gap: 136, passed: false, ringCollected: false }],
     spawnElapsed: 0,
+    rings: 0,
+    gatesPassed: 0,
   };
 }
 
@@ -89,9 +96,10 @@ function createDinoGame() {
     score: 0,
     elapsed: 0,
     over: false,
+    particles: [],
     distance: 0,
     speed: 185,
-    player: { x: 86, y: 262, width: 42, height: 38, velocity: 0, grounded: true },
+    player: { x: 86, y: 262, width: 42, height: 38, velocity: 0, grounded: true, jumpsLeft: 2, crouched: false },
     cacti: [],
     spawnElapsed: 0.55,
   };
@@ -103,7 +111,10 @@ function createCatchGame() {
     score: 0,
     elapsed: 0,
     over: false,
+    particles: [],
     lives: 3,
+    combo: 0,
+    comboTimer: 0,
     spawnElapsed: 0,
     player: { x: miniGameCanvas.width / 2, y: 318, width: 76, direction: 0 },
     objects: [],
@@ -116,6 +127,9 @@ function createBubbleGame() {
     score: 0,
     elapsed: 0,
     over: false,
+    particles: [],
+    combo: 0,
+    comboTimer: 0,
     spawnElapsed: 0,
     bubbles: [],
   };
@@ -136,6 +150,7 @@ function startMiniGame(type) {
   miniGameMenu.hidden = true;
   miniGameStage.hidden = false;
   document.querySelector("#maze-controls").hidden = type !== "maze";
+  document.querySelector("#dino-controls").hidden = type !== "dino";
   document.querySelector("#mini-game-title").textContent = definition.title;
   document.querySelector("#mini-game-instructions").textContent = definition.instructions;
   document.querySelector("#mini-game-status").textContent = "";
@@ -170,14 +185,14 @@ function setMiniGameScore() {
     document.querySelector("#mini-game-score").textContent = `Score: ${displayedScore}`;
   }
   const detail = activeMiniGame.type === "maze"
-    ? `Sparks left: ${activeMiniGame.dots.size} · Lives: ${activeMiniGame.lives}`
+    ? `Sparks: ${activeMiniGame.dots.size} · Power orbs: ${activeMiniGame.powerups.size} · Lives: ${activeMiniGame.lives}`
     : activeMiniGame.type === "sky"
-      ? `Gates passed: ${activeMiniGame.score}`
+      ? `Gates: ${activeMiniGame.gatesPassed} · Rings: ${activeMiniGame.rings}`
       : activeMiniGame.type === "dino"
-        ? `Speed: ${Math.round(activeMiniGame.speed)} px/s`
+        ? `Speed: ${Math.round(activeMiniGame.speed)} px/s · Jumps: ${activeMiniGame.player.jumpsLeft}`
         : activeMiniGame.type === "catch"
-          ? `Stars caught · Lives: ${activeMiniGame.lives}`
-          : `Time: ${Math.max(0, 30 - Math.floor(activeMiniGame.elapsed))}s`;
+          ? `Combo x${activeMiniGame.combo} · Lives: ${activeMiniGame.lives}`
+          : `Time: ${Math.max(0, 30 - Math.floor(activeMiniGame.elapsed))}s · Combo x${activeMiniGame.combo}`;
   document.querySelector("#mini-game-detail").textContent = detail;
 }
 
@@ -193,8 +208,55 @@ function runMiniGameFrame(timestamp) {
   else animationFrame = null;
 }
 
+function makeGradient(ctx, x1, y1, x2, y2, stops) {
+  const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
+  stops.forEach(([offset, color]) => gradient.addColorStop(offset, color));
+  return gradient;
+}
+
+function spawnParticles(game, x, y, color, count = 10) {
+  for (let index = 0; index < count; index += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 28 + Math.random() * 105;
+    const lifetime = 0.3 + Math.random() * 0.45;
+    game.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: lifetime,
+      maxLife: lifetime,
+      radius: 1.5 + Math.random() * 3,
+      color,
+    });
+  }
+}
+
+function updateParticles(game, delta) {
+  game.particles.forEach((particle) => {
+    particle.x += particle.vx * delta;
+    particle.y += particle.vy * delta;
+    particle.vy += 90 * delta;
+    particle.life -= delta;
+  });
+  game.particles = game.particles.filter((particle) => particle.life > 0);
+}
+
+function drawParticles(ctx, particles) {
+  particles.forEach((particle) => {
+    ctx.save();
+    ctx.globalAlpha = particle.life / particle.maxLife;
+    ctx.fillStyle = particle.color;
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
 function isMazeWall(x, y) {
-  return activeMiniGame.rows[y]?.[x] !== "." && activeMiniGame.rows[y]?.[x] !== " ";
+  const tile = activeMiniGame.rows[y]?.[x];
+  return tile !== "." && tile !== "o" && tile !== " ";
 }
 
 function stepMaze(direction) {
@@ -206,10 +268,19 @@ function stepMaze(direction) {
   if (isMazeWall(nextX, nextY)) return;
   player.x = nextX;
   player.y = nextY;
-  if (activeMiniGame.dots.delete(`${nextX},${nextY}`)) activeMiniGame.score += 10;
-  if (player.x === activeMiniGame.rover.x && player.y === activeMiniGame.rover.y) {
+  if (activeMiniGame.dots.delete(`${nextX},${nextY}`)) {
+    activeMiniGame.score += 10;
+    spawnParticles(activeMiniGame, nextX * 40 + 20, nextY * 40 + 20, "#f5eda2", 5);
+  }
+  if (activeMiniGame.powerups.delete(`${nextX},${nextY}`)) {
+    activeMiniGame.score += 50;
+    activeMiniGame.rover.stunTime = 4;
+    spawnParticles(activeMiniGame, nextX * 40 + 20, nextY * 40 + 20, "#9af4ff", 18);
+    document.querySelector("#mini-game-status").textContent = "Power orb! The rover is stunned for a few seconds.";
+  }
+  if (player.x === activeMiniGame.rover.x && player.y === activeMiniGame.rover.y && activeMiniGame.rover.stunTime <= 0) {
     loseMazeLife();
-  } else if (activeMiniGame.dots.size === 0) {
+  } else if (activeMiniGame.dots.size === 0 && activeMiniGame.powerups.size === 0) {
     finishMiniGame("You collected every spark. Nice work!");
   }
 }
@@ -224,6 +295,7 @@ function loseMazeLife() {
   game.rover.x = 13;
   game.rover.y = 7;
   game.rover.moveElapsed = 0;
+  game.rover.stunTime = 0;
   if (game.lives === 0) finishMiniGame("No lives left. Restart to explore the maze again.");
   else document.querySelector("#mini-game-status").textContent = `Bump! ${game.lives} lives left.`;
 }
@@ -250,24 +322,39 @@ function flap() {
 }
 
 function jumpDino() {
-  if (activeMiniGame?.type === "dino" && !activeMiniGame.over && activeMiniGame.player.grounded) {
-    activeMiniGame.player.velocity = -480;
-    activeMiniGame.player.grounded = false;
-  }
+  const game = activeMiniGame;
+  if (game?.type !== "dino" || game.over || game.player.jumpsLeft <= 0) return;
+  const player = game.player;
+  const jumpingAgain = !player.grounded;
+  player.crouched = false;
+  if (player.grounded) player.y = 262;
+  player.velocity = jumpingAgain ? -405 : -480;
+  player.grounded = false;
+  player.jumpsLeft -= 1;
+  spawnParticles(game, player.x + 18, player.y + player.height, jumpingAgain ? "#c8a9ff" : "#b7cba8", 8);
+}
+
+function setDinoCrouched(crouched) {
+  const game = activeMiniGame;
+  if (game?.type !== "dino" || game.over || !game.player.grounded) return;
+  game.player.crouched = crouched;
+  game.player.y = crouched ? 278 : 262;
 }
 
 function updateMiniGame(delta) {
   const game = activeMiniGame;
   if (game.over) return;
   game.elapsed += delta;
+  updateParticles(game, delta);
   if (game.type === "maze") {
     game.player.moveElapsed += delta;
     if (game.player.direction && game.player.moveElapsed >= 0.22) {
       game.player.moveElapsed = 0;
       stepMaze(game.player.direction);
     }
+    game.rover.stunTime = Math.max(0, game.rover.stunTime - delta);
     game.rover.moveElapsed += delta;
-    if (!game.over && game.rover.moveElapsed >= 0.48) {
+    if (!game.over && game.rover.stunTime === 0 && game.rover.moveElapsed >= 0.48) {
       game.rover.moveElapsed = 0;
       moveRover();
     }
@@ -280,18 +367,35 @@ function updateMiniGame(delta) {
     game.spawnElapsed += delta;
     if (game.spawnElapsed >= 1.5) {
       game.spawnElapsed = 0;
-      game.gates.push({ x: miniGameCanvas.width + 20, gapY: 95 + Math.random() * 145, passed: false });
+      game.gates.push({
+        x: miniGameCanvas.width + 20,
+        gapY: 95 + Math.random() * 145,
+        gap: Math.max(104, 136 - game.score * 1.4),
+        passed: false,
+        ringCollected: false,
+      });
     }
     game.gates.forEach((gate) => {
-      gate.x -= 205 * delta;
-      const gapTop = gate.gapY - 68;
-      const gapBottom = gate.gapY + 68;
+      gate.x -= (205 + Math.min(45, game.score * 1.5)) * delta;
+      const gapTop = gate.gapY - gate.gap / 2;
+      const gapBottom = gate.gapY + gate.gap / 2;
       const overlapsBird = bird.x + bird.radius > gate.x && bird.x - bird.radius < gate.x + 54;
       if (overlapsBird && (bird.y - bird.radius < gapTop || bird.y + bird.radius > gapBottom)) {
         finishMiniGame("That gate was a close one. Restart for another flight.");
       }
-      if (!gate.passed && gate.x + 54 < bird.x) {
+      if (!game.over
+        && !gate.ringCollected
+        && overlapsBird
+        && Math.abs(bird.x - (gate.x + 27)) < bird.radius + 10
+        && Math.abs(bird.y - gate.gapY) < bird.radius + 10) {
+        gate.ringCollected = true;
+        game.rings += 1;
+        game.score += 3;
+        spawnParticles(game, gate.x + 27, gate.gapY, "#ffe68a", 14);
+      }
+      if (!game.over && !gate.passed && gate.x + 54 < bird.x) {
         gate.passed = true;
+        game.gatesPassed += 1;
         game.score += 1;
       }
     });
@@ -303,16 +407,19 @@ function updateMiniGame(delta) {
   }
   if (game.type === "catch") {
     const player = game.player;
+    game.comboTimer = Math.max(0, game.comboTimer - delta);
+    if (game.comboTimer === 0) game.combo = 0;
     player.x = Math.max(player.width / 2, Math.min(miniGameCanvas.width - player.width / 2, player.x + player.direction * 270 * delta));
     game.spawnElapsed += delta;
     if (game.spawnElapsed >= 0.62) {
       game.spawnElapsed = 0;
+      const roll = Math.random();
       game.objects.push({
         x: 22 + Math.random() * (miniGameCanvas.width - 44),
         y: -16,
         radius: 8 + Math.random() * 5,
         speed: 115 + Math.random() * 85,
-        kind: Math.random() > 0.76 ? "meteor" : "star",
+        kind: roll > 0.82 ? "meteor" : roll > 0.67 ? "gold" : "star",
       });
     }
     game.objects.forEach((object) => {
@@ -324,27 +431,40 @@ function updateMiniGame(delta) {
       if (inBasket && !game.over) {
         if (object.kind === "meteor") {
           game.lives -= 1;
+          game.combo = 0;
+          game.comboTimer = 0;
+          spawnParticles(game, object.x, object.y, "#ff806b", 12);
           if (game.lives === 0) finishMiniGame("Too many meteors! Restart and try catching more stars.");
         } else {
-          game.score += 1;
+          game.combo = Math.min(5, game.combo + 1);
+          game.comboTimer = 2.2;
+          game.score += (object.kind === "gold" ? 30 : 10) * game.combo;
+          spawnParticles(game, object.x, object.y, object.kind === "gold" ? "#ffe58a" : "#b9edff", 12);
         }
         object.caught = true;
+      } else if (object.y - object.radius >= miniGameCanvas.height && object.kind !== "meteor") {
+        game.combo = 0;
+        game.comboTimer = 0;
       }
     });
     game.objects = game.objects.filter((object) => !object.caught && object.y - object.radius < miniGameCanvas.height);
     return;
   }
   if (game.type === "bubble") {
+    game.comboTimer = Math.max(0, game.comboTimer - delta);
+    if (game.comboTimer === 0) game.combo = 0;
     game.spawnElapsed += delta;
     if (game.elapsed < 30 && game.spawnElapsed >= 0.52) {
       game.spawnElapsed = 0;
       const radius = 15 + Math.random() * 14;
+      const roll = Math.random();
       game.bubbles.push({
         x: radius + Math.random() * (miniGameCanvas.width - radius * 2),
         y: miniGameCanvas.height + radius,
         radius,
         speed: 42 + Math.random() * 58,
         drift: (Math.random() - 0.5) * 28,
+        kind: roll > 0.87 ? "bomb" : roll > 0.73 ? "gold" : "bubble",
       });
     }
     game.bubbles.forEach((bubble) => {
@@ -355,38 +475,62 @@ function updateMiniGame(delta) {
     if (game.elapsed >= 30) finishMiniGame("Time's up! Restart to pop more bubbles.");
     return;
   }
-  const player = game.player;
-  player.velocity += 1350 * delta;
-  player.y += player.velocity * delta;
-  if (player.y >= 262) {
-    player.y = 262;
-    player.velocity = 0;
-    player.grounded = true;
-  }
-  game.distance += game.speed * delta;
-  game.score = Math.floor(game.distance / 20);
-  game.speed = Math.min(280, 185 + game.score * 0.9);
-  game.spawnElapsed += delta;
-  if (game.spawnElapsed >= 1.25 + Math.random() * 0.45) {
-    game.spawnElapsed = 0;
-    const isRock = Math.random() > 0.78;
-    game.cacti.push({
-      x: miniGameCanvas.width + 15,
-      width: isRock ? 30 : 20 + Math.random() * 14,
-      height: isRock ? 22 : 30 + Math.random() * 22,
-      kind: isRock ? "rock" : "cactus",
-    });
-    if (!isRock && Math.random() > 0.72) {
-      game.cacti.push({ x: miniGameCanvas.width + 47, width: 18, height: 29, kind: "cactus" });
+  if (game.type === "dino") {
+    const player = game.player;
+    const groundY = player.crouched ? 278 : 262;
+    player.velocity += 1350 * delta;
+    player.y += player.velocity * delta;
+    if (player.y >= groundY) {
+      player.y = groundY;
+      player.velocity = 0;
+      player.grounded = true;
+      player.jumpsLeft = 2;
     }
+    game.distance += game.speed * delta;
+    game.score = Math.floor(game.distance / 20);
+    game.speed = Math.min(300, 185 + game.score * 1.05);
+    game.spawnElapsed += delta;
+    if (game.spawnElapsed >= Math.max(0.82, 1.25 + Math.random() * 0.45 - game.score * 0.002)) {
+      game.spawnElapsed = 0;
+      const roll = Math.random();
+      if (game.score > 12 && roll > 0.82) {
+        game.cacti.push({
+          x: miniGameCanvas.width + 15,
+          y: 250,
+          width: 40,
+          height: 20,
+          phase: Math.random() * Math.PI * 2,
+          kind: "bird",
+        });
+      } else {
+        const isRock = roll > 0.72;
+        game.cacti.push({
+          x: miniGameCanvas.width + 15,
+          width: isRock ? 30 : 20 + Math.random() * 14,
+          height: isRock ? 22 : 30 + Math.random() * 22,
+          kind: isRock ? "rock" : "cactus",
+        });
+        if (!isRock && Math.random() > 0.72) {
+          game.cacti.push({ x: miniGameCanvas.width + 47, width: 18, height: 29, kind: "cactus" });
+        }
+      }
+    }
+    game.cacti.forEach((obstacle) => {
+      obstacle.x -= game.speed * delta;
+      if (obstacle.kind === "bird") obstacle.y = 250 + Math.sin(game.elapsed * 8 + obstacle.phase) * 9;
+      const overlapsHorizontally = player.x + player.width - 6 > obstacle.x
+        && player.x + 7 < obstacle.x + obstacle.width;
+      const playerTop = player.y;
+      const playerBottom = player.y + (player.crouched ? 22 : player.height);
+      const obstacleTop = obstacle.kind === "bird" ? obstacle.y : 300 - obstacle.height;
+      const obstacleBottom = obstacle.kind === "bird" ? obstacle.y + obstacle.height : 300;
+      if (overlapsHorizontally && playerBottom > obstacleTop && playerTop < obstacleBottom) {
+        finishMiniGame("Run over! Double-jump cacti and duck under birds to go farther.");
+      }
+    });
+    game.cacti = game.cacti.filter((obstacle) => obstacle.x > -50);
+    return;
   }
-  game.cacti.forEach((cactus) => {
-    cactus.x -= game.speed * delta;
-    const overlaps = player.x + player.width - 6 > cactus.x && player.x + 7 < cactus.x + cactus.width;
-    const hitsVertically = player.y + player.height - 4 > 300 - cactus.height;
-    if (overlaps && hitsVertically) finishMiniGame("Run over! Restart and see if you can go farther.");
-  });
-  game.cacti = game.cacti.filter((cactus) => cactus.x > -40);
 }
 
 function drawMiniGame() {
@@ -396,6 +540,7 @@ function drawMiniGame() {
   else if (activeMiniGame.type === "dino") drawDino();
   else if (activeMiniGame.type === "catch") drawCatchGame();
   else if (activeMiniGame.type === "bubble") drawBubbleGame();
+  drawParticles(miniGameContext, activeMiniGame.particles);
   if (activeMiniGame.over) drawGameOver();
 }
 
@@ -403,19 +548,25 @@ function drawGameOver() {
   const ctx = miniGameContext;
   ctx.fillStyle = "rgba(12, 24, 35, 0.68)";
   ctx.fillRect(0, 0, miniGameCanvas.width, miniGameCanvas.height);
+  ctx.fillStyle = makeGradient(ctx, 85, 127, 515, 235, [[0, "#263e5b"], [1, "#14263d"]]);
+  ctx.fillRect(85, 127, 430, 108);
+  ctx.strokeStyle = "rgba(208, 236, 255, 0.6)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(85, 127, 430, 108);
   ctx.fillStyle = "#fff";
   ctx.textAlign = "center";
-  ctx.font = "700 24px sans-serif";
-  ctx.fillText("ROUND COMPLETE", miniGameCanvas.width / 2, miniGameCanvas.height / 2 - 5);
+  ctx.font = "700 22px sans-serif";
+  ctx.fillText("ROUND COMPLETE", miniGameCanvas.width / 2, miniGameCanvas.height / 2 - 9);
+  ctx.fillStyle = "#d2e8ef";
   ctx.font = "13px sans-serif";
-  ctx.fillText(`Score ${activeMiniGame.score} · Press Restart to play again`, miniGameCanvas.width / 2, miniGameCanvas.height / 2 + 22);
+  ctx.fillText(`Score ${activeMiniGame.score} · Press Restart to play again`, miniGameCanvas.width / 2, miniGameCanvas.height / 2 + 20);
 }
 
 function drawMaze() {
   const game = activeMiniGame;
   const tileSize = 40;
   const ctx = miniGameContext;
-  ctx.fillStyle = "#101c2c";
+  ctx.fillStyle = makeGradient(ctx, 0, 0, 0, miniGameCanvas.height, [[0, "#102039"], [1, "#07111f"]]);
   ctx.fillRect(0, 0, miniGameCanvas.width, miniGameCanvas.height);
   ctx.strokeStyle = "rgba(125, 165, 203, 0.09)";
   ctx.lineWidth = 1;
@@ -435,8 +586,12 @@ function drawMaze() {
     [...row].forEach((tile, x) => {
       const left = x * tileSize;
       const top = y * tileSize;
+      if (tile !== "#") {
+        ctx.fillStyle = (x + y) % 2 === 0 ? "rgba(35, 66, 94, 0.28)" : "rgba(12, 31, 51, 0.35)";
+        ctx.fillRect(left + 1, top + 1, tileSize - 2, tileSize - 2);
+      }
       if (tile === "#") {
-        ctx.fillStyle = "#244b78";
+        ctx.fillStyle = makeGradient(ctx, left, top, left + tileSize, top + tileSize, [[0, "#3d74a4"], [1, "#1c3e68"]]);
         ctx.fillRect(left + 2, top + 2, tileSize - 4, tileSize - 4);
         ctx.strokeStyle = "#4776a8";
         ctx.strokeRect(left + 4, top + 4, tileSize - 8, tileSize - 8);
@@ -450,12 +605,28 @@ function drawMaze() {
     ctx.arc(x * tileSize + 20, y * tileSize + 20, 2.5 + Math.sin(game.elapsed * 5 + x) * 0.8, 0, Math.PI * 2);
     ctx.fill();
   });
+  game.powerups.forEach((powerup) => {
+    const [x, y] = powerup.split(",").map(Number);
+    const pulse = 7 + Math.sin(game.elapsed * 6 + x) * 1.5;
+    ctx.save();
+    ctx.shadowColor = "#6be9ff";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#a9f8ff";
+    ctx.beginPath();
+    ctx.arc(x * tileSize + 20, y * tileSize + 20, pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
   const playerX = game.player.x * tileSize + 20;
   const playerY = game.player.y * tileSize + 20;
+  ctx.save();
+  ctx.shadowColor = "#42d5cb";
+  ctx.shadowBlur = 14;
   ctx.beginPath();
-  ctx.fillStyle = "#42d5cb";
+  ctx.fillStyle = makeGradient(ctx, playerX - 14, playerY - 14, playerX + 14, playerY + 14, [[0, "#adfff0"], [1, "#23aeb5"]]);
   ctx.arc(playerX, playerY, 14, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
   ctx.fillStyle = "#123c46";
   ctx.beginPath();
   ctx.arc(playerX + 5, playerY - 4, 2, 0, Math.PI * 2);
@@ -467,11 +638,15 @@ function drawMaze() {
   ctx.stroke();
   const roverX = game.rover.x * tileSize + 20;
   const roverY = game.rover.y * tileSize + 20;
-  ctx.fillStyle = "#ff7583";
+  ctx.save();
+  ctx.shadowColor = game.rover.stunTime > 0 ? "#70e7ff" : "#ff7583";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = game.rover.stunTime > 0 ? "#7bdff2" : "#ff7583";
   ctx.save();
   ctx.translate(roverX, roverY);
   ctx.rotate(Math.PI / 4);
   ctx.fillRect(-10, -10, 20, 20);
+  ctx.restore();
   ctx.restore();
   ctx.fillStyle = "#5b1d37";
   ctx.fillRect(roverX - 4, roverY - 2, 3, 3);
@@ -490,35 +665,54 @@ function drawSky() {
   const game = activeMiniGame;
   const bird = game.bird;
   const ctx = miniGameContext;
-  ctx.fillStyle = "#c8edff";
+  ctx.fillStyle = makeGradient(ctx, 0, 0, 0, miniGameCanvas.height, [[0, "#75cef5"], [0.7, "#ddf7ff"], [1, "#fff2d6"]]);
   ctx.fillRect(0, 0, miniGameCanvas.width, miniGameCanvas.height);
+  ctx.save();
+  ctx.shadowColor = "rgba(255, 202, 93, 0.6)";
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = "#ffe39b";
+  ctx.beginPath();
+  ctx.arc(510, 63, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
   ctx.fillStyle = "#fff";
   [[80, 72, 1], [315, 55, 0.8], [485, 96, 1.1]].forEach(([baseX, y, scale], index) => {
     const x = (((baseX - game.elapsed * (12 + index * 4)) % 700) + 700) % 700 - 45;
     drawCloud(ctx, x, y, scale);
   });
-  ctx.fillStyle = "#b2dcae";
+  ctx.fillStyle = makeGradient(ctx, 0, 230, 0, 340, [[0, "#9ed6a3"], [1, "#62ad88"]]);
   ctx.beginPath();
-  ctx.moveTo(0, 301);
-  ctx.quadraticCurveTo(120, 255, 245, 300);
-  ctx.quadraticCurveTo(410, 250, 600, 298);
+  ctx.moveTo(0, 286);
+  ctx.quadraticCurveTo(120, 244, 245, 287);
+  ctx.quadraticCurveTo(410, 238, 600, 284);
   ctx.lineTo(600, 340);
   ctx.lineTo(0, 340);
   ctx.fill();
   game.gates.forEach((gate) => {
-    const gapTop = gate.gapY - 68;
-    const gapBottom = gate.gapY + 68;
-    ctx.fillStyle = "#4d9d70";
+    const gapTop = gate.gapY - gate.gap / 2;
+    const gapBottom = gate.gapY + gate.gap / 2;
+    ctx.fillStyle = makeGradient(ctx, gate.x, 0, gate.x + 54, 0, [[0, "#267f55"], [0.35, "#54b77b"], [1, "#267f55"]]);
     ctx.fillRect(gate.x, 0, 54, gapTop);
     ctx.fillRect(gate.x, gapBottom, 54, 340 - gapBottom);
-    ctx.fillStyle = "#347a57";
+    ctx.fillStyle = "#236b4a";
     ctx.fillRect(gate.x - 4, gapTop - 12, 62, 12);
     ctx.fillRect(gate.x - 4, gapBottom, 62, 12);
     ctx.fillStyle = "rgba(255,255,255,0.25)";
     ctx.fillRect(gate.x + 8, 0, 3, Math.max(0, gapTop - 12));
     ctx.fillRect(gate.x + 8, gapBottom + 12, 3, Math.max(0, 328 - gapBottom));
+    if (!gate.ringCollected) {
+      ctx.save();
+      ctx.shadowColor = "#ffe680";
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = "#fff0a5";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(gate.x + 27, gate.gapY, 9 + Math.sin(game.elapsed * 7) * 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   });
-  ctx.fillStyle = "#a8d88c";
+  ctx.fillStyle = makeGradient(ctx, 0, 340, 0, 360, [[0, "#a9df8b"], [1, "#72bd78"]]);
   ctx.fillRect(0, 340, miniGameCanvas.width, 20);
   ctx.fillStyle = "#7caf6c";
   for (let mark = 0; mark < 9; mark += 1) {
@@ -528,13 +722,15 @@ function drawSky() {
   ctx.save();
   ctx.translate(bird.x, bird.y);
   ctx.rotate(Math.max(-0.45, Math.min(0.55, bird.velocity / 700)));
-  ctx.fillStyle = "#d9944d";
+  ctx.shadowColor = "rgba(82, 94, 72, 0.25)";
+  ctx.shadowBlur = 7;
+  ctx.fillStyle = makeGradient(ctx, -15, -12, 16, 12, [[0, "#ffd27a"], [1, "#e38746"]]);
   ctx.beginPath();
   ctx.ellipse(0, 0, 16, 12, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#ffdc87";
+  ctx.fillStyle = "#f4a95c";
   ctx.beginPath();
-  ctx.ellipse(-4, 4, 8, 4 + Math.abs(Math.sin(game.elapsed * 16)) * 2, -0.3, 0, Math.PI * 2);
+  ctx.ellipse(-4, 4, 8, 3 + Math.abs(Math.sin(game.elapsed * 18)) * 4, -0.3, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#fff";
   ctx.beginPath();
@@ -557,47 +753,75 @@ function drawDino() {
   const game = activeMiniGame;
   const player = game.player;
   const ctx = miniGameContext;
-  ctx.fillStyle = "#f6f7f2";
+  ctx.fillStyle = makeGradient(ctx, 0, 0, 0, 300, [[0, "#83d1ee"], [0.72, "#f5f2d9"], [1, "#f5f2d9"]]);
   ctx.fillRect(0, 0, miniGameCanvas.width, miniGameCanvas.height);
-  ctx.fillStyle = "#e8efe7";
+  ctx.fillStyle = "rgba(255, 232, 153, 0.9)";
   ctx.beginPath();
-  ctx.moveTo(0, 247);
-  ctx.quadraticCurveTo(105, 207, 220, 246);
-  ctx.quadraticCurveTo(380, 198, 600, 243);
-  ctx.lineTo(600, 300);
-  ctx.lineTo(0, 300);
+  ctx.arc(492, 78, 28, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#fff";
   [[115, 72], [350, 48], [520, 99]].forEach(([baseX, y], index) => {
     const x = (((baseX - game.elapsed * (5 + index * 2)) % 690) + 690) % 690 - 45;
     drawCloud(ctx, x, y, 0.75);
   });
-  ctx.fillStyle = "#d7ddd4";
+  ctx.fillStyle = makeGradient(ctx, 0, 205, 0, 300, [[0, "#c8e3bc"], [1, "#a9cf9f"]]);
+  ctx.beginPath();
+  ctx.moveTo(0, 260);
+  ctx.quadraticCurveTo(105, 209, 220, 258);
+  ctx.quadraticCurveTo(380, 205, 600, 255);
+  ctx.lineTo(600, 300);
+  ctx.lineTo(0, 300);
+  ctx.fill();
+  ctx.fillStyle = makeGradient(ctx, 0, 300, 0, 360, [[0, "#d5a976"], [0.08, "#7ca36d"], [1, "#526f54"]]);
   ctx.fillRect(0, 300, miniGameCanvas.width, 2);
+  ctx.fillRect(0, 302, miniGameCanvas.width, 58);
   ctx.fillStyle = "#98a394";
   for (let mark = 0; mark < 7; mark += 1) {
     const x = (mark * 112 - (game.distance % 112) + 650) % 650;
     ctx.fillRect(x, 316 + (mark % 2) * 11, 24 + (mark % 3) * 8, 2);
   }
-  ctx.fillStyle = "#54795c";
+  const bodyY = player.y + (player.crouched ? 4 : 13);
+  const headY = player.y + (player.crouched ? 0 : 1);
+  ctx.save();
+  ctx.shadowColor = "rgba(42, 77, 47, 0.24)";
+  ctx.shadowBlur = 7;
+  ctx.fillStyle = makeGradient(ctx, player.x, player.y, player.x + 42, player.y + 38, [[0, "#8bc77b"], [1, "#3f754f"]]);
   ctx.beginPath();
-  ctx.moveTo(player.x + 7, player.y + 22);
-  ctx.lineTo(player.x - 8, player.y + 15 + Math.sin(game.elapsed * 14) * 2);
-  ctx.lineTo(player.x + 6, player.y + 29);
+  ctx.moveTo(player.x + 8, bodyY + 9);
+  ctx.lineTo(player.x - 9, bodyY + 2 + Math.sin(game.elapsed * 14) * 2);
+  ctx.lineTo(player.x + 7, bodyY + 17);
   ctx.fill();
-  ctx.fillRect(player.x + 5, player.y + 13, 27, 21);
-  ctx.fillRect(player.x + 22, player.y + 1, 20, 20);
-  ctx.fillRect(player.x + 28, player.y - 4, 8, 7);
-  ctx.fillRect(player.x, player.y + 15, 10, 7);
+  ctx.fillRect(player.x + 5, bodyY, 27, player.crouched ? 16 : 21);
+  ctx.fillRect(player.x + 22, headY, 20, 20);
+  ctx.fillRect(player.x + 28, headY - 5, 9, 8);
+  ctx.fillRect(player.x, bodyY + 2, 10, 7);
+  ctx.restore();
   ctx.fillStyle = "#f6f7f2";
-  ctx.fillRect(player.x + 34, player.y + 7, 3, 3);
-  ctx.fillStyle = "#54795c";
+  ctx.fillRect(player.x + 34, headY + 6, 3, 3);
+  ctx.fillStyle = "#416b48";
   const stride = player.grounded ? Math.sin(game.elapsed * 17) * 4 : 0;
-  ctx.fillRect(player.x + 10 + stride, player.y + 32, 7, 8);
-  ctx.fillRect(player.x + 26 - stride, player.y + 32, 7, 8);
+  ctx.fillRect(player.x + 10 + stride, player.y + (player.crouched ? 16 : 32), 7, 8);
+  ctx.fillRect(player.x + 26 - stride, player.y + (player.crouched ? 16 : 32), 7, 8);
   game.cacti.forEach((cactus) => {
     const base = 300;
-    if (cactus.kind === "rock") {
+    if (cactus.kind === "bird") {
+      const wing = Math.sin(game.elapsed * 18 + cactus.phase) * 5;
+      ctx.fillStyle = "#815b9d";
+      ctx.beginPath();
+      ctx.ellipse(cactus.x + 20, cactus.y + 10, 14, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cactus.x + 18, cactus.y + 10);
+      ctx.lineTo(cactus.x + 7, cactus.y + wing);
+      ctx.lineTo(cactus.x + 25, cactus.y + 8);
+      ctx.fill();
+      ctx.fillStyle = "#f2c56b";
+      ctx.beginPath();
+      ctx.moveTo(cactus.x + 29, cactus.y + 9);
+      ctx.lineTo(cactus.x + 37, cactus.y + 12);
+      ctx.lineTo(cactus.x + 29, cactus.y + 15);
+      ctx.fill();
+    } else if (cactus.kind === "rock") {
       ctx.fillStyle = "#9c8668";
       ctx.beginPath();
       ctx.moveTo(cactus.x, base);
@@ -624,30 +848,66 @@ function drawDino() {
 function drawCatchGame() {
   const game = activeMiniGame;
   const ctx = miniGameContext;
-  ctx.fillStyle = "#182747";
+  ctx.fillStyle = makeGradient(ctx, 0, 0, 0, miniGameCanvas.height, [[0, "#11182e"], [0.65, "#293f6b"], [1, "#101c39"]]);
   ctx.fillRect(0, 0, miniGameCanvas.width, miniGameCanvas.height);
+  ctx.save();
+  ctx.shadowColor = "rgba(255, 227, 151, 0.6)";
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = "#ffe4a3";
+  ctx.beginPath();
+  ctx.arc(500, 70, 27, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
   ctx.fillStyle = "rgba(255,255,255,0.35)";
   for (let index = 0; index < 38; index += 1) {
     const x = (index * 97 + 23) % miniGameCanvas.width;
-    const y = (index * 61 + 17) % 290;
-    ctx.fillRect(x, y, index % 4 === 0 ? 3 : 2, index % 4 === 0 ? 3 : 2);
+    const y = (index * 61 + 17) % 285;
+    const twinkle = index % 4 === 0 ? 2 + Math.sin(game.elapsed * 3 + index) * 1.4 : 1.5;
+    ctx.fillRect(x, y, twinkle, twinkle);
   }
-  ctx.fillStyle = "#24395d";
-  ctx.fillRect(0, 300, miniGameCanvas.width, 60);
+  ctx.fillStyle = "#1c2b49";
+  ctx.beginPath();
+  ctx.moveTo(0, 300);
+  ctx.quadraticCurveTo(150, 272, 300, 302);
+  ctx.quadraticCurveTo(470, 274, 600, 298);
+  ctx.lineTo(600, 360);
+  ctx.lineTo(0, 360);
+  ctx.fill();
+  ctx.fillStyle = makeGradient(ctx, 0, 315, 0, 360, [[0, "#33466a"], [1, "#1a2947"]]);
+  ctx.fillRect(0, 315, miniGameCanvas.width, 45);
   game.objects.forEach((object) => {
     if (object.kind === "meteor") {
-      ctx.fillStyle = "#ff806b";
+      ctx.save();
+      ctx.shadowColor = "#ff765e";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = makeGradient(ctx, object.x - object.radius, object.y - object.radius, object.x + object.radius, object.y + object.radius, [[0, "#ffd17c"], [1, "#e65a55"]]);
       ctx.beginPath();
       ctx.arc(object.x, object.y, object.radius, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
       ctx.fillStyle = "rgba(255,194,120,0.7)";
-      ctx.fillRect(object.x - object.radius - 9, object.y - 2, 10, 4);
+      ctx.beginPath();
+      ctx.moveTo(object.x - object.radius + 2, object.y - 3);
+      ctx.lineTo(object.x - object.radius - 12, object.y - 9);
+      ctx.lineTo(object.x - object.radius - 8, object.y);
+      ctx.closePath();
+      ctx.fill();
+    } else if (object.kind === "gold") {
+      ctx.save();
+      ctx.shadowColor = "#ffe58a";
+      ctx.shadowBlur = 16;
+      drawStarShape(ctx, object.x, object.y, object.radius + 2, "#fff0a1");
+      drawStarShape(ctx, object.x, object.y, object.radius - 2, "#ffbd4a");
+      ctx.restore();
     } else {
       drawStarShape(ctx, object.x, object.y, object.radius, "#ffd968");
     }
   });
   const { x, y, width } = game.player;
-  ctx.fillStyle = "#7ec7df";
+  ctx.save();
+  ctx.shadowColor = "#5cd5ef";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = makeGradient(ctx, x, y - 10, x, y + 10, [[0, "#c7f7ff"], [1, "#48a9d2"]]);
   ctx.beginPath();
   ctx.moveTo(x - width / 2, y - 10);
   ctx.lineTo(x + width / 2, y - 10);
@@ -655,8 +915,17 @@ function drawCatchGame() {
   ctx.lineTo(x - width / 2 + 9, y + 10);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#d8f6ff";
+  ctx.restore();
+  ctx.fillStyle = "#effcff";
   ctx.fillRect(x - width / 2 + 8, y - 7, width - 16, 3);
+  ctx.strokeStyle = "rgba(24, 93, 131, 0.7)";
+  ctx.lineWidth = 2;
+  for (let slot = -2; slot <= 2; slot += 1) {
+    ctx.beginPath();
+    ctx.moveTo(x + slot * 11, y - 5);
+    ctx.lineTo(x + slot * 8, y + 8);
+    ctx.stroke();
+  }
 }
 
 function drawStarShape(ctx, x, y, radius, color) {
@@ -676,13 +945,44 @@ function drawStarShape(ctx, x, y, radius, color) {
 
 function drawBubbleGame() {
   const ctx = miniGameContext;
-  ctx.fillStyle = "#dff4ff";
+  const game = activeMiniGame;
+  ctx.fillStyle = makeGradient(ctx, 0, 0, 0, miniGameCanvas.height, [[0, "#78d8ef"], [0.45, "#2a99c1"], [1, "#15547f"]]);
   ctx.fillRect(0, 0, miniGameCanvas.width, miniGameCanvas.height);
-  ctx.fillStyle = "#c8eaf7";
-  ctx.fillRect(0, 300, miniGameCanvas.width, 60);
-  activeMiniGame.bubbles.forEach((bubble, index) => {
+  for (let beam = 0; beam < 5; beam += 1) {
+    const x = (beam * 145 - game.elapsed * 12 + 720) % 720 - 50;
+    ctx.fillStyle = "rgba(220, 255, 255, 0.07)";
     ctx.beginPath();
-    ctx.fillStyle = index % 2 === 0 ? "rgba(102, 171, 224, 0.54)" : "rgba(145, 137, 226, 0.48)";
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 54, 0);
+    ctx.lineTo(x + 108, 260);
+    ctx.lineTo(x + 38, 260);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = makeGradient(ctx, 0, 300, 0, 360, [[0, "#267da1"], [1, "#124669"]]);
+  ctx.fillRect(0, 300, miniGameCanvas.width, 60);
+  ctx.fillStyle = "rgba(179, 238, 230, 0.55)";
+  for (let plant = 0; plant < 7; plant += 1) {
+    const x = (plant * 91 + 18) % miniGameCanvas.width;
+    ctx.beginPath();
+    ctx.moveTo(x, 336);
+    ctx.quadraticCurveTo(x - 9, 318, x + Math.sin(game.elapsed * 2 + plant) * 5, 308);
+    ctx.quadraticCurveTo(x + 12, 326, x, 336);
+    ctx.fill();
+  }
+  game.bubbles.forEach((bubble, index) => {
+    const colors = bubble.kind === "gold"
+      ? ["#fff2a8", "#f7ad3f"]
+      : bubble.kind === "bomb"
+        ? ["#ffb0a3", "#d84864"]
+        : index % 2 === 0
+          ? ["#b6f5ff", "#568fdb"]
+          : ["#e0c3ff", "#8872d8"];
+    ctx.beginPath();
+    ctx.fillStyle = makeGradient(ctx, bubble.x - bubble.radius, bubble.y - bubble.radius, bubble.x + bubble.radius, bubble.y + bubble.radius, [
+      [0, colors[0]],
+      [1, colors[1]],
+    ]);
     ctx.arc(bubble.x, bubble.y, bubble.radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.85)";
@@ -692,6 +992,23 @@ function drawBubbleGame() {
     ctx.fillStyle = "rgba(255,255,255,0.8)";
     ctx.arc(bubble.x - bubble.radius * 0.32, bubble.y - bubble.radius * 0.35, bubble.radius * 0.18, 0, Math.PI * 2);
     ctx.fill();
+    if (bubble.kind === "bomb") {
+      ctx.strokeStyle = "#5a3344";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bubble.x + bubble.radius * 0.35, bubble.y - bubble.radius * 0.7);
+      ctx.quadraticCurveTo(bubble.x + bubble.radius, bubble.y - bubble.radius * 1.2, bubble.x + bubble.radius * 0.76, bubble.y - bubble.radius * 1.35);
+      ctx.stroke();
+      ctx.fillStyle = "#ffe07b";
+      ctx.beginPath();
+      ctx.arc(bubble.x + bubble.radius * 0.76, bubble.y - bubble.radius * 1.35, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (bubble.kind === "gold") {
+      ctx.fillStyle = "#fff8c4";
+      ctx.font = "700 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("+5", bubble.x, bubble.y + 4);
+    }
   });
 }
 
@@ -707,20 +1024,36 @@ function moveCatchBasket(event) {
 
 function popBubble(event) {
   if (activeMiniGame?.type !== "bubble" || activeMiniGame.over) return;
+  const game = activeMiniGame;
   const bounds = miniGameCanvas.getBoundingClientRect();
   const x = (event.clientX - bounds.left) * miniGameCanvas.width / bounds.width;
   const y = (event.clientY - bounds.top) * miniGameCanvas.height / bounds.height;
   let bubbleIndex = -1;
-  for (let index = activeMiniGame.bubbles.length - 1; index >= 0; index -= 1) {
-    const bubble = activeMiniGame.bubbles[index];
+  for (let index = game.bubbles.length - 1; index >= 0; index -= 1) {
+    const bubble = game.bubbles[index];
     if (Math.hypot(x - bubble.x, y - bubble.y) <= bubble.radius) {
       bubbleIndex = index;
       break;
     }
   }
   if (bubbleIndex !== -1) {
-    activeMiniGame.bubbles.splice(bubbleIndex, 1);
-    activeMiniGame.score += 1;
+    const [bubble] = game.bubbles.splice(bubbleIndex, 1);
+    if (bubble.kind === "bomb") {
+      game.score = Math.max(0, game.score - 5);
+      game.combo = 0;
+      game.comboTimer = 0;
+      spawnParticles(game, bubble.x, bubble.y, "#ff806b", 16);
+      document.querySelector("#mini-game-status").textContent = "Bomb! You lost five points and your combo.";
+    } else {
+      game.combo = game.comboTimer > 0 ? Math.min(8, game.combo + 1) : 1;
+      game.comboTimer = 1.5;
+      const points = (bubble.kind === "gold" ? 5 : 1) * game.combo;
+      game.score += points;
+      spawnParticles(game, bubble.x, bubble.y, bubble.kind === "gold" ? "#ffe58a" : "#9deaff", 12);
+      document.querySelector("#mini-game-status").textContent = bubble.kind === "gold"
+        ? `Golden bubble! +${points} points.`
+        : `Combo x${game.combo}! +${points} point${points === 1 ? "" : "s"}.`;
+    }
     setMiniGameScore();
     drawMiniGame();
   }
@@ -764,6 +1097,11 @@ document.addEventListener("keydown", (event) => {
     }
     return;
   }
+  if (activeMiniGame.type === "dino" && ["arrowdown", "s"].includes(event.key.toLowerCase())) {
+    event.preventDefault();
+    setDinoCrouched(true);
+    return;
+  }
   if (activeMiniGame.type === "catch") {
     const key = event.key.toLowerCase();
     const direction = ["arrowleft", "a"].includes(key) ? -1 : ["arrowright", "d"].includes(key) ? 1 : 0;
@@ -790,7 +1128,28 @@ document.addEventListener("keyup", (event) => {
     const key = event.key.toLowerCase();
     const direction = ["arrowleft", "a"].includes(key) ? -1 : ["arrowright", "d"].includes(key) ? 1 : 0;
     if (direction && activeMiniGame.player.direction === direction) activeMiniGame.player.direction = 0;
+  } else if (activeMiniGame?.type === "dino" && ["arrowdown", "s"].includes(event.key.toLowerCase())) {
+    setDinoCrouched(false);
   }
+});
+
+const dinoDuckButton = document.querySelector("#dino-duck-button");
+dinoDuckButton?.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  event.currentTarget.setPointerCapture(event.pointerId);
+  setDinoCrouched(true);
+});
+dinoDuckButton?.addEventListener("pointerup", () => setDinoCrouched(false));
+dinoDuckButton?.addEventListener("pointercancel", () => setDinoCrouched(false));
+dinoDuckButton?.addEventListener("lostpointercapture", () => setDinoCrouched(false));
+dinoDuckButton?.addEventListener("keydown", (event) => {
+  if (event.code === "Space" || event.code === "Enter") {
+    event.preventDefault();
+    setDinoCrouched(true);
+  }
+});
+dinoDuckButton?.addEventListener("keyup", (event) => {
+  if (event.code === "Space" || event.code === "Enter") setDinoCrouched(false);
 });
 
 miniGameCanvas?.addEventListener("pointerdown", () => {

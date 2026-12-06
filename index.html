@@ -153,31 +153,31 @@
             <article class="mini-game-card">
               <span class="mini-game-icon maze-game-icon" aria-hidden="true">▦</span>
               <h2>Maze Chase</h2>
-              <p>Collect every spark, find your way through the maze, and avoid the roaming rover.</p>
+              <p>Collect sparks and power orbs that temporarily stun the rover.</p>
               <button type="button" class="mini-game-start" data-minigame-start="maze">Play Maze Chase</button>
             </article>
             <article class="mini-game-card">
               <span class="mini-game-icon sky-game-icon" aria-hidden="true">↗</span>
               <h2>Sky Hopper</h2>
-              <p>Tap or press Space to keep your little flyer aloft and weave between the gates.</p>
+              <p>Fly through gates that get tighter over time and grab glowing bonus rings.</p>
               <button type="button" class="mini-game-start" data-minigame-start="sky">Play Sky Hopper</button>
             </article>
             <article class="mini-game-card">
               <span class="mini-game-icon dino-game-icon" aria-hidden="true">♞</span>
               <h2>Dino Dash</h2>
-              <p>Jump over the cacti, keep running, and see how far your tiny dino can go.</p>
+              <p>Double-jump over cacti and hold the duck control to avoid flying birds.</p>
               <button type="button" class="mini-game-start" data-minigame-start="dino">Play Dino Dash</button>
             </article>
             <article class="mini-game-card">
               <span class="mini-game-icon catch-game-icon" aria-hidden="true">★</span>
               <h2>Star Catch</h2>
-              <p>Slide your basket to catch falling stars and dodge the meteors.</p>
+              <p>Chain star catches for combos, grab gold stars, and dodge meteors.</p>
               <button type="button" class="mini-game-start" data-minigame-start="catch">Play Star Catch</button>
             </article>
             <article class="mini-game-card">
               <span class="mini-game-icon bubble-game-icon" aria-hidden="true">○</span>
               <h2>Bubble Pop</h2>
-              <p>Pop as many floating bubbles as you can before the 30-second timer runs out.</p>
+              <p>Chain bubble pops for combos, collect gold bubbles, and avoid bombs.</p>
               <button type="button" class="mini-game-start" data-minigame-start="bubble">Play Bubble Pop</button>
             </article>
           </div>
@@ -199,6 +199,9 @@
               <button type="button" data-maze-step="left" aria-label="Move left">←</button>
               <button type="button" data-maze-step="down" aria-label="Move down">↓</button>
               <button type="button" data-maze-step="right" aria-label="Move right">→</button>
+            </div>
+            <div class="dino-controls" id="dino-controls" hidden>
+              <button type="button" id="dino-duck-button" aria-label="Hold to duck">Hold to duck</button>
             </div>
             <p class="mini-game-status" id="mini-game-status" role="status" aria-live="polite"></p>
           </div>
