@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta
+      name="description"
+      content="Find your people, share the load, and make home work better with RoomSync."
+    />
+    <title>RoomSync — make home work better</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="RoomSync home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M5 15.1 16 6l11 9.1v11.2H18.8v-7.5h-5.6v7.5H5V15.1Z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
+              <path d="M11 13.8c1.7-1.6 4.3-1.6 6 0M15.5 11c2.8-.2 5.3 1 7 3.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span>room<span class="brand-light">sync</span></span>
+        </a>
+
+        <div class="sidebar-label">YOUR SPACE</div>
+        <nav class="primary-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-view="discover">
+            <span class="nav-icon" aria-hidden="true">⌕</span>
+            <span>Discover people</span>
+          </button>
+          <button class="nav-link" data-view="messages">
+            <span class="nav-icon" aria-hidden="true">▤</span>
+            <span>Messages</span>
+            <span class="nav-count" id="message-count">0</span>
+          </button>
+          <button class="nav-link" data-view="community">
+            <span class="nav-icon" aria-hidden="true">◎</span>
+            <span>Community</span>
+          </button>
+          <button class="nav-link" data-view="home">
+            <span class="nav-icon" aria-hidden="true">⌂</span>
+            <span>My household</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-label sidebar-label-spaced">YOUR CONNECTIONS</div>
+        <div class="connection-list" id="connection-list"></div>
+        <button class="invite-card" data-view="discover">
+          <span class="invite-symbol">＋</span>
+          <span><strong>Good things are shared</strong><small>Find your next connection</small></span>
+        </button>
+
+        <div class="sidebar-bottom">
+          <div class="profile-avatar" id="profile-avatar">JD</div>
+          <div class="profile-copy"><strong id="profile-name-display">Jamie Davis</strong><small>Portland, Oregon</small></div>
+          <button class="more-button" data-edit-profile aria-label="Edit profile">···</button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>YOUR SPACE</span><span class="breadcrumb-slash">/</span><strong id="page-title">Discover people</strong></div>
+          <div class="topbar-actions">
+            <span class="location-pill"><span class="online-dot"></span> Portland, OR</span>
+            <button class="icon-button notification-button" aria-label="Notifications">♧<span></span></button>
+            <button type="button" class="top-avatar profile-edit-button" id="top-profile-button" data-edit-profile aria-label="Edit profile">JD</button>
+          </div>
+        </header>
+
+        <section class="view-panel active" id="view-discover">
+          <div class="page-intro">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> A LITTLE MORE ROOM TO BREATHE</div>
+              <h1>Better together,<br /><span>one thing at a time.</span></h1>
+              <p class="intro-copy">Find people who get it. Share the costs, split the to-dos, and make home feel lighter.</p>
+            </div>
+            <div class="intro-art" aria-hidden="true">
+              <div class="sun-shape"></div>
+              <div class="plant plant-one"><i></i><i></i><i></i><b></b></div>
+              <div class="plant plant-two"><i></i><i></i><b></b></div>
+              <div class="art-floor"></div>
+              <div class="art-note"><span>✳</span> home is a team sport</div>
+            </div>
+          </div>
+
+          <div class="section-heading">
+            <div><h2>Find your kind of people</h2><p>Choose the way you want to connect.</p></div>
+            <button class="text-button" id="edit-preferences">✳ <span>Edit preferences</span></button>
+          </div>
+
+          <div class="discovery-grid">
+            <button class="discovery-card community-card" data-view="community">
+              <span class="card-icon community-icon">◎</span>
+              <span class="card-tag">SAY HELLO</span>
+              <strong>Browse your<br />community</strong>
+              <span class="card-description">Meet people nearby, or find your people anywhere.</span>
+              <span class="card-arrow">↗</span>
+              <span class="card-decoration community-decoration">◌</span>
+            </button>
+            <button class="discovery-card preference-card" id="browse-matches">
+              <span class="card-icon preference-icon">✳</span>
+              <span class="card-tag">MADE FOR YOU</span>
+              <strong>Find a good<br />fit</strong>
+              <span class="card-description">People whose home habits and priorities feel like yours.</span>
+              <span class="card-arrow">↗</span>
+              <span class="card-decoration preference-decoration">✳</span>
+            </button>
+            <button class="discovery-card quick-card" id="quick-match">
+              <span class="card-icon quick-icon">⌁</span>
+              <span class="card-tag">TAKE A CHANCE</span>
+              <strong>Find someone<br />for me</strong>
+              <span class="card-description">One thoughtful introduction, based on what matters to you.</span>
+              <span class="card-arrow">↗</span>
+              <span class="card-decoration quick-decoration">♡</span>
+            </button>
+          </div>
+
+          <div class="matches-heading" id="matches-section">
+            <div><div class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> YOUR PEOPLE, MAYBE</div><h2>Thoughtful matches</h2></div>
+            <button class="see-all-button" id="see-all-matches">See all <span>→</span></button>
+          </div>
+          <div class="match-list" id="match-list"></div>
+          <div class="match-footnote"><span>✳</span> Matches are suggestions, not guarantees. Take your time getting to know someone.</div>
+        </section>
+
+        <section class="view-panel" id="view-messages">
+          <div class="view-heading"><div class="eyebrow"><span class="eyebrow-line"></span> KEEP IN TOUCH</div><h1>Your conversations</h1><p>Pick up where you left off, or start a new connection.</p></div>
+          <div class="messages-layout">
+            <div class="conversation-panel">
+              <div class="conversation-heading"><strong>Messages</strong><span id="conversation-total">0 connections</span></div>
+              <div id="conversation-list"></div>
+            </div>
+            <div class="chat-panel" id="chat-panel"></div>
+          </div>
+        </section>
+
+        <section class="view-panel" id="view-community">
+          <div class="view-heading community-heading">
+            <div><div class="eyebrow"><span class="eyebrow-line"></span> AROUND THE CORNER OR AROUND THE WORLD</div><h1>Good neighbors, <span>good conversations.</span></h1><p>Say hi, share a tip, or find someone who understands the cost of making a home.</p></div>
+            <label class="region-select-label">SHOWING CONVERSATIONS IN
+              <select id="region-select" aria-label="Choose community region">
+                <option>Portland, Oregon</option><option>Oregon</option>
+                <optgroup label="North America">
+                  <option>United States</option><option>Canada</option><option>Mexico</option>
+                  <option>Antigua and Barbuda</option><option>Bahamas</option><option>Barbados</option><option>Belize</option>
+                  <option>Costa Rica</option><option>Cuba</option><option>Dominica</option><option>Dominican Republic</option>
+                  <option>El Salvador</option><option>Grenada</option><option>Guatemala</option><option>Haiti</option>
+                  <option>Honduras</option><option>Jamaica</option><option>Nicaragua</option><option>Panama</option>
+                  <option>Saint Kitts and Nevis</option><option>Saint Lucia</option>
+                  <option>Saint Vincent and the Grenadines</option><option>Trinidad and Tobago</option>
+                </optgroup>
+                <optgroup label="South America">
+                  <option>Argentina</option><option>Bolivia</option><option>Brazil</option><option>Chile</option>
+                  <option>Colombia</option><option>Ecuador</option><option>Guyana</option><option>Paraguay</option>
+                  <option>Peru</option><option>Suriname</option><option>Uruguay</option><option>Venezuela</option>
+                </optgroup>
+                <optgroup label="Asia">
+                  <option>Afghanistan</option><option>Armenia</option><option>Azerbaijan</option><option>Bahrain</option>
+                  <option>Bangladesh</option><option>Bhutan</option><option>Brunei</option><option>Cambodia</option>
+                  <option>China</option><option>Cyprus</option><option>Georgia</option><option>India</option>
+                  <option>Indonesia</option><option>Iran</option><option>Iraq</option><option>Israel</option>
+                  <option>Japan</option><option>Jordan</option><option>Kazakhstan</option><option>Kuwait</option>
+                  <option>Kyrgyzstan</option><option>Laos</option><option>Lebanon</option><option>Malaysia</option>
+                  <option>Maldives</option><option>Mongolia</option><option>Myanmar</option><option>Nepal</option>
+                  <option>North Korea</option><option>Oman</option><option>Pakistan</option><option>Palestine</option>
+                  <option>Philippines</option><option>Qatar</option><option>Saudi Arabia</option><option>Singapore</option>
+                  <option>South Korea</option><option>Sri Lanka</option><option>Syria</option><option>Tajikistan</option>
+                  <option>Thailand</option><option>Timor-Leste</option><option>Turkey</option><option>Turkmenistan</option>
+                  <option>United Arab Emirates</option><option>Uzbekistan</option><option>Vietnam</option><option>Yemen</option>
+                </optgroup>
+                <option>Everywhere</option>
+              </select>
+              <small class="region-auto-note">Starts from your device region; you can change it anytime.</small>
+            </label>
+          </div>
+          <p class="community-holiday-note" id="community-holiday-note" hidden></p>
+          <div class="community-layout">
+            <div class="community-feed">
+              <div class="feed-heading"><div><strong id="feed-region">Portland, Oregon</strong><span>A friendly space to figure it out together.</span></div><span class="feed-online"><i></i> 128 here today</span></div>
+              <div id="feed-messages" class="feed-messages"></div>
+              <div class="community-reply-status" id="community-reply-status" hidden>
+                <span id="community-reply-copy"></span>
+                <button type="button" id="cancel-community-reply" aria-label="Cancel reply">×</button>
+              </div>
+              <form id="community-form" class="community-composer"><label class="sr-only" for="community-input">Write a community message</label><input id="community-input" maxlength="240" placeholder="Share a thought with the community…" required /><button type="submit" aria-label="Post message">↑</button></form>
+            </div>
+            <aside class="community-aside">
+              <div class="aside-card"><div class="aside-card-icon">⌂</div><h3>It starts with a hello.</h3><p>Need a hand, a roommate, or just a little solidarity? This is a place to find your people.</p></div>
+              <div class="community-guidelines"><strong>Keep it kind</strong><p>Be respectful, protect your personal information, and meet new connections at your own pace.</p></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view-panel" id="view-home">
+          <div class="view-heading"><div class="eyebrow"><span class="eyebrow-line"></span> THE EVERYDAY, MADE EASIER</div><h1>Your shared <span>to-do list.</span></h1><p>Keep track of the little things that make a home work.</p></div>
+          <div class="household-panel">
+            <div class="household-header"><div><span class="household-icon">⌂</span><div><h2>My household</h2><p>Your personal home checklist</p></div></div><div class="household-actions"><button type="button" class="home-color-button holiday-colors-button" id="holiday-colors-button">Holiday colors</button><button type="button" class="home-color-button" id="change-home-color">Change background</button><input class="sr-only" type="color" id="home-color-input" aria-label="Choose home screen background color" value="#ffffff" /><span class="private-label">JUST FOR YOU</span></div></div>
+            <div id="household-tasks" class="task-list"></div>
+            <form class="task-composer" id="household-form"><label class="sr-only" for="household-input">Add a household task</label><input id="household-input" maxlength="100" placeholder="Add something to the list…" required /><button type="submit">＋ Add task</button></form>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="preferences-dialog" id="preferences-dialog" aria-labelledby="preferences-title">
+      <form id="preferences-form">
+        <div class="dialog-top">
+          <div class="eyebrow"><span class="eyebrow-line"></span> A BETTER FIT STARTS WITH YOU</div>
+          <button type="button" class="dialog-close" id="close-preferences" aria-label="Close preferences">×</button>
+        </div>
+        <h2 id="preferences-title">What would make home easier?</h2>
+        <p>Choose what matters to you. We’ll use it to shape your sample suggestions.</p>
+        <fieldset class="preference-options">
+          <legend>I'm interested in sharing…</legend>
+          <label><input type="checkbox" name="interest" value="Shared rent" /><span>Housing costs</span></label>
+          <label><input type="checkbox" name="interest" value="Chores" /><span>Household chores</span></label>
+          <label><input type="checkbox" name="interest" value="Errands" /><span>Errands and everyday tasks</span></label>
+          <label><input type="checkbox" name="interest" value="Meal prep" /><span>Cooking and meal prep</span></label>
+          <label><input type="checkbox" name="interest" value="Quiet home" /><span>A calm, quiet home</span></label>
+          <label><input type="checkbox" name="interest" value="Gardening" /><span>Plants and gardening</span></label>
+          <label><input type="checkbox" name="interest" value="Budgeting" /><span>Budget planning</span></label>
+        </fieldset>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-preferences" class="dialog-cancel">Not now</button>
+          <button type="submit" class="dialog-save">Save my preferences</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="holiday-colors-dialog" id="holiday-colors-dialog" aria-labelledby="holiday-colors-title">
+      <div class="dialog-top">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> A LITTLE SEASONAL COLOR</div>
+          <h2 id="holiday-colors-title">Choose a holiday look</h2>
+        </div>
+        <button type="button" class="dialog-close" id="close-holiday-colors" aria-label="Close holiday colors">×</button>
+      </div>
+      <div class="holiday-color-options">
+        <button type="button" class="holiday-color-option" data-holiday-theme="christmas" aria-pressed="false"><span class="holiday-swatch christmas-swatch"></span><span>Christmas</span></button>
+        <button type="button" class="holiday-color-option" data-holiday-theme="halloween" aria-pressed="false"><span class="holiday-swatch halloween-swatch"></span><span>Halloween</span></button>
+        <button type="button" class="holiday-color-option" data-holiday-theme="stpatricks" aria-pressed="false"><span class="holiday-swatch stpatricks-swatch"></span><span>St. Patrick’s Day</span></button>
+        <button type="button" class="holiday-color-option" data-holiday-theme="easter" aria-pressed="false"><span class="holiday-swatch easter-swatch"></span><span>Easter</span></button>
+        <button type="button" class="holiday-color-option" data-holiday-theme="eid" aria-pressed="false"><span class="holiday-swatch eid-swatch"></span><span>Eid</span></button>
+      </div>
+      <button type="button" class="holiday-theme-reset" id="reset-holiday-colors">Reset theme</button>
+    </dialog>
+    <dialog class="address-dialog" id="address-dialog" aria-labelledby="address-dialog-title">
+      <form id="address-form">
+        <div class="dialog-top">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> KEEP IT SAFE</div>
+            <h2 id="address-dialog-title">Share your address?</h2>
+          </div>
+          <button type="button" class="dialog-close" id="close-address-dialog" aria-label="Close address dialog">×</button>
+        </div>
+        <p id="address-dialog-copy">You can share your address with this connection or choose not to.</p>
+        <div class="address-confirmation" id="address-confirmation">
+          <button type="button" id="address-yes" class="address-yes">Yes, share it</button>
+          <button type="button" id="address-no" class="address-no">No, not now</button>
+        </div>
+        <div class="address-entry" id="address-entry" hidden>
+          <label for="address-input">Your address</label>
+          <textarea id="address-input" maxlength="160" rows="3" placeholder="Street address, city, state" required></textarea>
+          <div class="dialog-actions">
+            <button type="button" id="cancel-address-entry" class="dialog-cancel">Cancel</button>
+            <button type="submit" class="dialog-save">Share address</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="address-dialog" id="location-share-dialog" aria-labelledby="location-share-title">
+      <form method="dialog">
+        <div class="dialog-top">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> YOUR LOCATION, YOUR CHOICE</div>
+            <h2 id="location-share-title">Share your approximate location?</h2>
+          </div>
+          <button type="button" class="dialog-close" id="close-location-share" aria-label="Close location sharing">×</button>
+        </div>
+        <p id="location-share-copy"></p>
+        <div class="address-confirmation">
+          <button type="button" id="confirm-location-share" class="address-yes">Continue</button>
+          <button type="button" id="cancel-location-share" class="address-no">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="address-dialog profile-dialog" id="profile-dialog" aria-labelledby="profile-title">
+      <form id="profile-form">
+        <div class="dialog-top">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> YOUR PROFILE</div>
+            <h2 id="profile-title">Edit your profile</h2>
+          </div>
+          <button type="button" class="dialog-close" id="close-profile" aria-label="Close profile editor">×</button>
+        </div>
+        <p>Update the name shown on your profile and community posts.</p>
+        <label class="profile-name-field" for="profile-name">Display name
+          <input id="profile-name" name="displayName" maxlength="40" autocomplete="name" required />
+        </label>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-profile" class="dialog-cancel">Cancel</button>
+          <button type="submit" class="dialog-save">Save profile</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="address-dialog connection-profile-dialog" id="person-profile-dialog" aria-labelledby="person-profile-name">
+      <form method="dialog">
+        <div class="dialog-top">
+          <div class="eyebrow"><span class="eyebrow-line"></span> A POSSIBLE CONNECTION</div>
+          <button type="button" class="dialog-close" id="close-person-profile" aria-label="Close profile">×</button>
+        </div>
+        <div class="person-profile-summary">
+          <span class="person-avatar" id="person-profile-avatar"></span>
+          <div>
+            <h2 id="person-profile-name">Profile</h2>
+            <p id="person-profile-location"></p>
+          </div>
+        </div>
+        <p class="person-profile-bio" id="person-profile-bio"></p>
+        <div class="interest-list" id="person-profile-interests"></div>
+        <p class="profile-request-note">This demo saves requests on this device only; it cannot deliver them to someone else.</p>
+        <p class="profile-request-status" id="person-profile-status" aria-live="polite"></p>
+        <div class="profile-request-actions">
+          <button type="button" class="address-yes" id="send-profile-request">Send connection request</button>
+          <button type="button" class="address-yes" id="open-profile-chat" hidden>Open chat</button>
+        </div>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
