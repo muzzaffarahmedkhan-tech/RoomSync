@@ -12,8 +12,8 @@ JavaScript and does not require a build step or external services.
 
 - Discover people through nearby community conversations, suggested matches, or
   a quick-match introduction.
-- Start a chat with a connection and keep a shared checklist alongside the
-  conversation.
+- Start a chat with a connection, keep a shared checklist, and see activity
+  notices when chores are added or the checklist is completed.
 - Browse community conversations by region and post a message.
 - Track personal household tasks.
 - Play five original arcade-style mini games, including Star Catch and Bubble Pop.
@@ -21,6 +21,8 @@ JavaScript and does not require a build step or external services.
 
 This is a front-end demo: matches and conversations use sample data. It does not
 provide a live chat service, AI matching, or a backend that connects real users.
+Checklist activity notices are stored on this device and aren't delivered to
+another person.
 
 ## GitHub Pages
 

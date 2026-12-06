@@ -265,7 +265,7 @@ function renderChat() {
   const tasks = state.tasks[person.id] || starterTasks;
   state.tasks[person.id] = tasks;
   const allMessages = state.chats[person.id] || [{ text: personalizedIntro(person), mine: false, time: "just now" }];
-  const messages = isBlocked ? allMessages.filter((message) => message.mine) : allMessages;
+  const messages = isBlocked ? allMessages.filter((message) => message.mine || message.system) : allMessages;
   const sharedAddress = state.addressShares[person.id];
   chatPanel.innerHTML = `
     <div class="chat-header">
@@ -283,17 +283,31 @@ function renderChat() {
       <div class="chat-messages"><div class="chat-date">YOUR CONVERSATION</div>
         ${isBlocked ? `<div class="blocked-chat-notice" role="status">Messages from ${escapeHtml(person.name)} are hidden while blocked. Unblock to show them again.</div>` : ""}
         ${sharedAddress ? `<div class="shared-address-card"><strong>Address shared with ${escapeHtml(person.name)}</strong><span>${escapeHtml(sharedAddress)}</span></div>` : ""}
-        ${messages.map((message) => `<div class="chat-bubble ${message.mine ? "mine" : ""}">${escapeHtml(message.text)}<time>${escapeHtml(message.time || "just now")}</time></div>`).join("")}
+        ${messages.map((message) => message.system
+          ? `<div class="chat-activity">${escapeHtml(message.text)}<time>${escapeHtml(message.time || "just now")}</time></div>`
+          : `<div class="chat-bubble ${message.mine ? "mine" : ""}">${escapeHtml(message.text)}<time>${escapeHtml(message.time || "just now")}</time></div>`).join("")}
       </div>
       <form class="chat-composer" id="chat-form"><label class="sr-only" for="chat-input">Write a message</label><input id="chat-input" maxlength="500" placeholder="Write a message…" required /><button type="submit" aria-label="Send message">↑</button></form>
     </div>
     <div class="checklist">
       <div class="checklist-heading"><strong>Shared checklist</strong><span>${tasks.filter((task) => task.done).length} of ${tasks.length} done</span></div>
       <div class="checklist-items">${tasks.map((task, index) => `<label class="task-row ${task.done ? "done" : ""}"><input type="checkbox" data-task="${index}" ${task.done ? "checked" : ""} /><span>${escapeHtml(task.text)}</span></label>`).join("")}</div>
+      <p class="checklist-note">Checklist activity appears in this chat on this device; this demo doesn't send it to another person.</p>
       <form class="task-add-form" id="shared-task-form"><label class="sr-only" for="shared-task-input">Add a shared task</label><input id="shared-task-input" maxlength="100" placeholder="Add a task you can share…" required /><button type="submit">＋ Add</button></form>
     </div>`;
   const messageList = $(".chat-messages", chatPanel);
   messageList.scrollTop = messageList.scrollHeight;
+}
+
+function addChecklistActivity(personId, text) {
+  state.chats[personId] = [
+    ...(state.chats[personId] || []),
+    { text, system: true, time: "just now" },
+  ];
+}
+
+function isChecklistComplete(tasks) {
+  return tasks.length > 0 && tasks.every((task) => task.done);
 }
 
 function renderPersonProfile(personId) {
@@ -1042,6 +1056,8 @@ document.addEventListener("submit", (event) => {
     const text = input.value.trim();
     if (!text || !activeChatId) return;
     state.tasks[activeChatId] = [...(state.tasks[activeChatId] || []), { text, done: false }];
+    addChecklistActivity(activeChatId, `${state.displayName} added "${text}" to the shared checklist.`);
+    showToast("Chore added. Activity is saved in this chat on this device.");
     saveState();
     renderChat();
     return;
@@ -1087,7 +1103,13 @@ document.addEventListener("change", (event) => {
     const index = Number(event.target.dataset.task);
     const tasks = state.tasks[activeChatId];
     if (tasks?.[index]) {
+      const wasComplete = isChecklistComplete(tasks);
       tasks[index].done = event.target.checked;
+      const isComplete = isChecklistComplete(tasks);
+      if (!wasComplete && isComplete) {
+        addChecklistActivity(activeChatId, `${state.displayName} completed the shared checklist.`);
+        showToast("Shared checklist complete! Activity is saved in this chat on this device.");
+      }
       saveState();
       renderChat();
     }
