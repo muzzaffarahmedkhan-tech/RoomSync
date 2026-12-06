@@ -2,16 +2,40 @@ const miniGameCanvas = document.querySelector("#mini-game-canvas");
 const miniGameContext = miniGameCanvas?.getContext("2d");
 const miniGameMenu = document.querySelector("#mini-game-menu");
 const miniGameStage = document.querySelector("#mini-game-stage");
-const mazeRows = [
-  "###############",
-  "#..o.#........#",
-  "#.#..#..##....#",
-  "#.#.....#.....#",
-  "#.###.#...##..#",
-  "#.....#...o...#",
-  "#..##...#.##..#",
-  "#.............#",
-  "###############",
+const mazeLevels = [
+  [
+    "###############",
+    "#..o.#........#",
+    "#.#..#..##....#",
+    "#.#.....#.....#",
+    "#.###.#...##..#",
+    "#.....#...o...#",
+    "#..##...#.##..#",
+    "#.............#",
+    "###############",
+  ],
+  [
+    "###############",
+    "#...#..o..#...#",
+    "#.#.#.###.#.#.#",
+    "#.#...#...#...#",
+    "#.....#.#.....#",
+    "###.#.#.#.#.###",
+    "#...#...#..o#.#",
+    "#.............#",
+    "###############",
+  ],
+  [
+    "###############",
+    "#..o#...#.....#",
+    "#.#.#.#.#.###.#",
+    "#.#...#o..#...#",
+    "#.#.###.#.#.#.#",
+    "#...#.....#o..#",
+    "###.#.###.#.###",
+    "#.............#",
+    "###############",
+  ],
 ];
 const directions = {
   up: [0, -1],
@@ -26,7 +50,7 @@ const mazeKeyDirections = {
 const miniGames = {
   maze: {
     title: "Maze Chase",
-    instructions: "Collect every spark. Power orbs stun the rover. Use arrows, WASD, or the on-screen controls.",
+    instructions: "Clear all three mazes while a monster chases you. Power orbs stun it. Use arrows, WASD, or the on-screen controls.",
   },
   sky: {
     title: "Sky Hopper",
@@ -56,27 +80,41 @@ let previousFrameTime = 0;
 let displayedScore = -1;
 
 function createMazeGame() {
-  const dots = new Set();
-  const powerups = new Set();
-  mazeRows.forEach((row, y) => {
-    [...row].forEach((tile, x) => {
-      if (tile === ".") dots.add(`${x},${y}`);
-      if (tile === "o") powerups.add(`${x},${y}`);
-    });
-  });
-  return {
+  const game = {
     type: "maze",
     score: 0,
     lives: 3,
     elapsed: 0,
     over: false,
     particles: [],
-    rows: mazeRows,
-    dots,
-    powerups,
+    level: 1,
+    rows: [],
+    dots: new Set(),
+    powerups: new Set(),
     player: { x: 1, y: 1, direction: null, moveElapsed: 0 },
     rover: { x: 13, y: 7, moveElapsed: 0, stunTime: 0 },
   };
+  loadMazeLevel(game, 0);
+  return game;
+}
+
+function loadMazeLevel(game, levelIndex) {
+  const rows = mazeLevels[levelIndex];
+  const dots = new Set();
+  const powerups = new Set();
+  rows.forEach((row, y) => {
+    [...row].forEach((tile, x) => {
+      if (tile === ".") dots.add(`${x},${y}`);
+      if (tile === "o") powerups.add(`${x},${y}`);
+    });
+  });
+  game.level = levelIndex + 1;
+  game.rows = rows;
+  game.dots = dots;
+  game.powerups = powerups;
+  game.particles = [];
+  game.player = { x: 1, y: 1, direction: null, moveElapsed: 0 };
+  game.rover = { x: 13, y: 7, moveElapsed: 0, stunTime: 0 };
 }
 
 function createSkyGame() {
@@ -209,7 +247,7 @@ function setMiniGameScore() {
     document.querySelector("#mini-game-score").textContent = `Score: ${displayedScore}`;
   }
   const detail = activeMiniGame.type === "maze"
-    ? `Sparks: ${activeMiniGame.dots.size} · Power orbs: ${activeMiniGame.powerups.size} · Lives: ${activeMiniGame.lives}`
+    ? `Level: ${activeMiniGame.level}/${mazeLevels.length} · Sparks: ${activeMiniGame.dots.size} · Power orbs: ${activeMiniGame.powerups.size} · Lives: ${activeMiniGame.lives}`
     : activeMiniGame.type === "sky"
       ? `Gates: ${activeMiniGame.gatesPassed} · Rings: ${activeMiniGame.rings}`
       : activeMiniGame.type === "dino"
@@ -302,12 +340,17 @@ function stepMaze(direction) {
     activeMiniGame.score += 50;
     activeMiniGame.rover.stunTime = 4;
     spawnParticles(activeMiniGame, nextX * 40 + 20, nextY * 40 + 20, "#9af4ff", 18);
-    document.querySelector("#mini-game-status").textContent = "Power orb! The rover is stunned for a few seconds.";
+    document.querySelector("#mini-game-status").textContent = "Power orb! The monster is stunned for a few seconds.";
   }
   if (player.x === activeMiniGame.rover.x && player.y === activeMiniGame.rover.y && activeMiniGame.rover.stunTime <= 0) {
     loseMazeLife();
   } else if (activeMiniGame.dots.size === 0 && activeMiniGame.powerups.size === 0) {
-    finishMiniGame("You collected every spark. Nice work!");
+    if (activeMiniGame.level < mazeLevels.length) {
+      loadMazeLevel(activeMiniGame, activeMiniGame.level);
+      document.querySelector("#mini-game-status").textContent = `Level ${activeMiniGame.level} cleared! The next maze is ready.`;
+    } else {
+      finishMiniGame(`You cleared all ${mazeLevels.length} mazes. Nice work!`);
+    }
   }
 }
 
@@ -329,11 +372,26 @@ function loseMazeLife() {
 function moveRover() {
   const game = activeMiniGame;
   const rover = game.rover;
-  const options = Object.entries(directions)
-    .map(([direction, [dx, dy]]) => ({ x: rover.x + dx, y: rover.y + dy }))
-    .filter(({ x, y }) => !isMazeWall(x, y));
-  if (!options.length) return;
-  const next = options[Math.floor(Math.random() * options.length)];
+  const queue = [{ x: rover.x, y: rover.y, firstStep: null }];
+  const visited = new Set([`${rover.x},${rover.y}`]);
+  let next = null;
+  for (let cursor = 0; cursor < queue.length && !next; cursor += 1) {
+    const current = queue[cursor];
+    for (const [dx, dy] of Object.values(directions)) {
+      const x = current.x + dx;
+      const y = current.y + dy;
+      const key = `${x},${y}`;
+      if (visited.has(key) || isMazeWall(x, y)) continue;
+      visited.add(key);
+      const firstStep = current.firstStep || { x, y };
+      if (x === game.player.x && y === game.player.y) {
+        next = firstStep;
+        break;
+      }
+      queue.push({ x, y, firstStep });
+    }
+  }
+  if (!next) return;
   rover.x = next.x;
   rover.y = next.y;
   if (rover.x === game.player.x && rover.y === game.player.y) {
@@ -380,7 +438,8 @@ function updateMiniGame(delta) {
     }
     game.rover.stunTime = Math.max(0, game.rover.stunTime - delta);
     game.rover.moveElapsed += delta;
-    if (!game.over && game.rover.stunTime === 0 && game.rover.moveElapsed >= 0.48) {
+    const chaseInterval = Math.max(0.36, 0.48 - (game.level - 1) * 0.06);
+    if (!game.over && game.rover.stunTime === 0 && game.rover.moveElapsed >= chaseInterval) {
       game.rover.moveElapsed = 0;
       moveRover();
     }
