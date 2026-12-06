@@ -72,6 +72,7 @@ const defaultState = {
   displayName: "Jamie Davis",
   connections: [],
   connectionRequests: [],
+  blockedConnections: [],
   chats: {},
   tasks: { household: [{ text: "Plan this week's meals", done: false }, { text: "Restock laundry detergent", done: true }] },
   communityPosts: [],
@@ -96,6 +97,9 @@ function readState() {
         connections: Array.isArray(saved.connections) ? saved.connections : [],
         connectionRequests: Array.isArray(saved.connectionRequests)
           ? saved.connectionRequests.filter((personId) => typeof personId === "string" && people.some((person) => person.id === personId))
+          : [],
+        blockedConnections: Array.isArray(saved.blockedConnections)
+          ? saved.blockedConnections.filter((personId) => typeof personId === "string" && people.some((person) => person.id === personId))
           : [],
         region: typeof saved.region === "string" ? saved.region : defaultState.region,
         regionManuallySelected: typeof saved.regionManuallySelected === "boolean"
@@ -227,7 +231,11 @@ function renderMessages() {
   const connections = connectedPeople();
   $("#conversation-list").innerHTML = connections.length
     ? connections.map((person) => {
-      const lastMessage = (state.chats[person.id] || []).at(-1)?.text || personalizedIntro(person);
+      const isBlocked = state.blockedConnections.includes(person.id);
+      const messages = state.chats[person.id] || [];
+      const lastMessage = isBlocked
+        ? [...messages].reverse().find((message) => message.mine)?.text || "Messages hidden while blocked"
+        : messages.at(-1)?.text || personalizedIntro(person);
       return `<button class="conversation-row ${activeChatId === person.id ? "selected" : ""}" data-chat="${person.id}">
         <span class="chat-avatar ${person.color}">${person.initials}</span>
         <span class="conversation-copy"><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(lastMessage)}</small></span>
@@ -253,9 +261,11 @@ function renderChat() {
   const connections = connectedPeople();
   const currentIndex = connections.findIndex((connection) => connection.id === person.id);
   const nextPerson = connections.length > 1 ? connections[(currentIndex + 1) % connections.length] : null;
+  const isBlocked = state.blockedConnections.includes(person.id);
   const tasks = state.tasks[person.id] || starterTasks;
   state.tasks[person.id] = tasks;
-  const messages = state.chats[person.id] || [{ text: personalizedIntro(person), mine: false, time: "just now" }];
+  const allMessages = state.chats[person.id] || [{ text: personalizedIntro(person), mine: false, time: "just now" }];
+  const messages = isBlocked ? allMessages.filter((message) => message.mine) : allMessages;
   const sharedAddress = state.addressShares[person.id];
   chatPanel.innerHTML = `
     <div class="chat-header">
@@ -265,10 +275,13 @@ function renderChat() {
         ${nextPerson ? `<button type="button" class="address-button" data-next-chat="${nextPerson.id}" aria-label="Switch to ${escapeHtml(nextPerson.name)}">Switch chat →</button>` : ""}
         <button type="button" class="address-button" data-address-person="${person.id}">${sharedAddress ? "View / update address" : "Add your address"}</button>
         <button type="button" class="address-button location-share-button" data-location-person="${person.id}">Share location</button>
+        <button type="button" class="address-button block-connection-button ${isBlocked ? "unblock-connection-button" : ""}" data-toggle-block="${person.id}" aria-pressed="${isBlocked}">${isBlocked ? "Unblock connection" : "Block connection"}</button>
+        <button type="button" class="address-button delete-connection-button" data-delete-connection="${person.id}">Delete connection</button>
       </div>
     </div>
     <div class="chat-body">
       <div class="chat-messages"><div class="chat-date">YOUR CONVERSATION</div>
+        ${isBlocked ? `<div class="blocked-chat-notice" role="status">Messages from ${escapeHtml(person.name)} are hidden while blocked. Unblock to show them again.</div>` : ""}
         ${sharedAddress ? `<div class="shared-address-card"><strong>Address shared with ${escapeHtml(person.name)}</strong><span>${escapeHtml(sharedAddress)}</span></div>` : ""}
         ${messages.map((message) => `<div class="chat-bubble ${message.mine ? "mine" : ""}">${escapeHtml(message.text)}<time>${escapeHtml(message.time || "just now")}</time></div>`).join("")}
       </div>
@@ -318,6 +331,40 @@ function requestConnection(personId) {
   showToast(`Connection request for ${person.name} saved on this device.`);
 }
 
+function deleteConnection(personId) {
+  const person = personFor(personId);
+  if (!person || !state.connections.includes(personId)) return;
+  const confirmed = window.confirm(
+    `Remove ${person.name} as a connection? Their chat, shared checklist, and saved address will be deleted from this device.`,
+  );
+  if (!confirmed) return;
+  state.connections = state.connections.filter((connectionId) => connectionId !== personId);
+  state.connectionRequests = state.connectionRequests.filter((requestId) => requestId !== personId);
+  state.blockedConnections = state.blockedConnections.filter((blockedId) => blockedId !== personId);
+  delete state.chats[personId];
+  delete state.tasks[personId];
+  delete state.addressShares[personId];
+  if (activeChatId === personId) activeChatId = null;
+  saveState();
+  renderMessages();
+  renderMatches();
+  showToast(`${person.name} was removed from your connections.`);
+}
+
+function toggleConnectionBlock(personId) {
+  const person = personFor(personId);
+  if (!person || !state.connections.includes(personId)) return;
+  const isBlocked = state.blockedConnections.includes(personId);
+  state.blockedConnections = isBlocked
+    ? state.blockedConnections.filter((blockedId) => blockedId !== personId)
+    : [...state.blockedConnections, personId];
+  saveState();
+  renderMessages();
+  showToast(isBlocked
+    ? `Messages from ${person.name} are visible again.`
+    : `Messages from ${person.name} are now hidden.`);
+}
+
 function connectTo(personId) {
   const person = personFor(personId);
   if (!person) return;
@@ -344,10 +391,11 @@ function navigate(view) {
   document.querySelectorAll(".nav-link").forEach((item) => item.classList.toggle("active", item.dataset.view === view));
   document.body.classList.add("custom-background-active");
   document.body.classList.toggle("home-view-active", view === "home");
-  const titles = { discover: "Discover people", messages: "Messages", community: "Community", home: "My household" };
+  const titles = { discover: "Discover people", messages: "Messages", minigames: "Mini games", community: "Community", home: "My household" };
   $("#page-title").textContent = titles[view];
   if (view === "messages") renderMessages();
   if (view === "home") renderHousehold();
+  window.dispatchEvent(new CustomEvent("roomsync:viewchange", { detail: view }));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -890,6 +938,16 @@ document.addEventListener("click", async (event) => {
   const locationButton = event.target.closest("[data-location-person]");
   if (locationButton) {
     openLocationShareDialog(locationButton.dataset.locationPerson);
+    return;
+  }
+  const deleteConnectionButton = event.target.closest("[data-delete-connection]");
+  if (deleteConnectionButton) {
+    deleteConnection(deleteConnectionButton.dataset.deleteConnection);
+    return;
+  }
+  const blockConnectionButton = event.target.closest("[data-toggle-block]");
+  if (blockConnectionButton) {
+    toggleConnectionBlock(blockConnectionButton.dataset.toggleBlock);
     return;
   }
   const profileButton = event.target.closest("[data-profile-id]");

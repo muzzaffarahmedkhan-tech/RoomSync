@@ -42,6 +42,10 @@
             <span>Messages</span>
             <span class="nav-count" id="message-count">0</span>
           </button>
+          <button class="nav-link" data-view="minigames">
+            <span class="nav-icon" aria-hidden="true">▣</span>
+            <span>Mini games</span>
+          </button>
           <button class="nav-link" data-view="community">
             <span class="nav-icon" aria-hidden="true">◎</span>
             <span>Community</span>
@@ -140,6 +144,51 @@
               <div id="conversation-list"></div>
             </div>
             <div class="chat-panel" id="chat-panel"></div>
+          </div>
+        </section>
+
+        <section class="view-panel" id="view-minigames">
+          <div class="view-heading"><div class="eyebrow"><span class="eyebrow-line"></span> TAKE A QUICK BREAK</div><h1>Mini games</h1><p>Pick a little arcade challenge and play right here.</p></div>
+          <div class="mini-game-grid" id="mini-game-menu">
+            <article class="mini-game-card">
+              <span class="mini-game-icon maze-game-icon" aria-hidden="true">▦</span>
+              <h2>Maze Chase</h2>
+              <p>Collect every spark, find your way through the maze, and avoid the roaming rover.</p>
+              <button type="button" class="mini-game-start" data-minigame-start="maze">Play Maze Chase</button>
+            </article>
+            <article class="mini-game-card">
+              <span class="mini-game-icon sky-game-icon" aria-hidden="true">↗</span>
+              <h2>Sky Hopper</h2>
+              <p>Tap or press Space to keep your little flyer aloft and weave between the gates.</p>
+              <button type="button" class="mini-game-start" data-minigame-start="sky">Play Sky Hopper</button>
+            </article>
+            <article class="mini-game-card">
+              <span class="mini-game-icon dino-game-icon" aria-hidden="true">♞</span>
+              <h2>Dino Dash</h2>
+              <p>Jump over the cacti, keep running, and see how far your tiny dino can go.</p>
+              <button type="button" class="mini-game-start" data-minigame-start="dino">Play Dino Dash</button>
+            </article>
+          </div>
+          <div class="mini-game-stage" id="mini-game-stage" hidden>
+            <div class="mini-game-toolbar">
+              <div><h2 id="mini-game-title"></h2><p id="mini-game-instructions"></p></div>
+              <div class="mini-game-actions">
+                <span class="mini-game-score" id="mini-game-score">Score: 0</span>
+                <span class="mini-game-detail" id="mini-game-detail"></span>
+                <button type="button" class="mini-game-secondary" id="mini-game-restart">Restart</button>
+                <button type="button" class="mini-game-secondary" id="mini-game-back">All games</button>
+              </div>
+            </div>
+            <canvas id="mini-game-canvas" width="600" height="360" tabindex="0" aria-label="Mini game play area">
+              Your browser does not support canvas games.
+            </canvas>
+            <div class="maze-controls" id="maze-controls" hidden aria-label="Maze movement controls">
+              <span></span><button type="button" data-maze-step="up" aria-label="Move up">↑</button><span></span>
+              <button type="button" data-maze-step="left" aria-label="Move left">←</button>
+              <button type="button" data-maze-step="down" aria-label="Move down">↓</button>
+              <button type="button" data-maze-step="right" aria-label="Move right">→</button>
+            </div>
+            <p class="mini-game-status" id="mini-game-status" role="status" aria-live="polite"></p>
           </div>
         </section>
 
@@ -335,5 +384,6 @@
       </form>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="minigames.js" defer></script>
   </body>
 </html>
