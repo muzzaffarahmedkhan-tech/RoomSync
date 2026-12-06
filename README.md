@@ -10,8 +10,8 @@ JavaScript and does not require a build step or external services.
 
 ## What's included
 
-- Discover people through nearby community conversations, suggested matches, or
-  a quick-match introduction.
+- Explore 100 sample roommate profiles, discover people through community
+  conversations, or find someone at random with Quick Match.
 - Start a chat with a connection, keep a shared checklist, and see activity
   notices when chores are added or the checklist is completed.
 - Browse community conversations by region and post a message.

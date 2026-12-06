@@ -62,6 +62,60 @@ const people = [
   },
 ];
 
+function createDemoPeople(count) {
+  const firstNames = [
+    "Avery", "Jordan", "Riley", "Casey", "Morgan", "Taylor", "Quinn", "Cameron",
+    "Skylar", "Rowan", "Reese", "Finley", "Parker", "Emerson", "Hayden", "Sage",
+    "Kendall", "Dakota", "Ellis", "Blair",
+  ];
+  const lastNames = [
+    "Brooks", "Kim", "Foster", "Nguyen", "Bennett", "Wallace", "Murphy", "Garcia",
+    "Cooper", "Bailey", "Reed", "Howard", "Price", "Torres", "Bell", "Ross",
+    "Turner", "James", "Lane", "Jenkins",
+  ];
+  const locations = [
+    "Alberta Arts, Portland", "Hawthorne, Portland", "Pearl District, Portland",
+    "St. Johns, Portland", "Sellwood, Portland", "Montavilla, Portland",
+    "Woodstock, Portland", "Boise-Eliot, Portland",
+  ];
+  const colors = ["avatar-green", "avatar-peach", "avatar-lilac"];
+  const interestOptions = ["Shared rent", "Chores", "Errands", "Meal prep", "Quiet home", "Gardening", "Budgeting"];
+  const bios = [
+    "Hoping to find a considerate roommate for a cozy, well-kept home.",
+    "Looking to share errands and make everyday routines a little easier.",
+    "A friendly homebody who enjoys cooking and keeping common spaces tidy.",
+    "Searching for a housemate who values clear communication and a calm home.",
+    "Excited to split chores fairly and build a welcoming shared space.",
+    "Looking for a reliable roommate to share costs, plans, and the occasional meal.",
+  ];
+  const introductions = [
+    "Hi Jamie! I'm hoping to find a friendly housemate and make sharing a home feel easy.",
+    "Hello Jamie! I'd love to compare notes about chores, routines, and what makes a place feel like home.",
+    "Hey Jamie! I'm looking for a thoughtful roommate who enjoys a comfortable, respectful home.",
+    "Hi Jamie! Your profile caught my eye. What are you hoping to find in a housemate?",
+  ];
+
+  return Array.from({ length: count }, (_, index) => {
+    const firstName = firstNames[index % firstNames.length];
+    const lastName = lastNames[Math.floor(index / firstNames.length) % lastNames.length];
+    const name = `${firstName} ${lastName}`;
+    const interestOffset = index % interestOptions.length;
+    return {
+      id: `demo-person-${String(index + 1).padStart(3, "0")}`,
+      name,
+      initials: `${firstName[0]}${lastName[0]}`,
+      location: locations[index % locations.length],
+      match: 82 + (index * 7) % 18,
+      color: colors[index % colors.length],
+      bio: bios[index % bios.length],
+      interests: [0, 2, 4].map((offset) => interestOptions[(interestOffset + offset) % interestOptions.length]),
+      intro: introductions[index % introductions.length],
+    };
+  });
+}
+
+people.push(...createDemoPeople(97));
+
 const starterTasks = [
   { text: "Pick up the pantry order", done: false },
   { text: "Take recycling out", done: true },
@@ -189,6 +243,13 @@ function rankedMatches() {
     const score = Math.min(99, 68 + overlap * 7 + Math.round((person.match - 85) / 5));
     return { person, score };
   }).sort((a, b) => b.score - a.score);
+}
+
+function randomAvailablePerson() {
+  const availablePeople = people.filter((person) =>
+    !state.connections.includes(person.id) && !state.connectionRequests.includes(person.id));
+  if (!availablePeople.length) return null;
+  return availablePeople[Math.floor(Math.random() * availablePeople.length)];
 }
 
 function renderConnections() {
@@ -1032,7 +1093,7 @@ $("#preferences-form").addEventListener("submit", (event) => {
   showToast("Your suggestions have been updated.");
 });
 $("#quick-match").addEventListener("click", () => {
-  const suggestion = rankedMatches().find(({ person }) => !state.connections.includes(person.id))?.person;
+  const suggestion = randomAvailablePerson();
   if (!suggestion) {
     showToast("You've met everyone in this demo. Check back for more people.");
     return;
